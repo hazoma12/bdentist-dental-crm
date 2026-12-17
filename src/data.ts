@@ -132,4 +132,12 @@ export const monthProduction = [
   { label: 'Oct', value: 968 },
 ];
 
-export const money = (n: number) => '\u20B4' + n.toLocaleString('en-US');
+const uah = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'UAH',
+  currencyDisplay: 'narrowSymbol',
+  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+});
+
+export const money = (n: number) => uah.format(n);

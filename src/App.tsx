@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   appts,
   chairs,
@@ -24,14 +24,14 @@ import {
 /* ---------------- icons ---------------- */
 type IconProps = { size?: number };
 const svg = (d: string, size = 16) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     <path d={d} />
   </svg>
 );
 
 const I = {
   wave: ({ size = 18 }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true" focusable="false">
       <path d="M3 12h1.6M6.4 8.5v7M9.6 5.5v13M12.8 9.5v5M16 6.5v11M19.2 10v4M22 12h-.6" />
     </svg>
   ),
@@ -65,6 +65,29 @@ const I = {
 /* ---------------- small bits ---------------- */
 const TONES: Record<string, string> = {};
 
+/* Runs a local action with a busy state so a second click cannot fire it twice. */
+function useAction(fn: () => void, ms = 600) {
+  const [busy, setBusy] = useState(false);
+  const run = () => {
+    if (busy) return;
+    setBusy(true);
+    window.setTimeout(() => {
+      setBusy(false);
+      fn();
+    }, ms);
+  };
+  return { busy, run };
+}
+
+function EmptyNote({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <div className="empty">
+      <p className="empty-t">{title}</p>
+      {sub ? <p className="empty-s">{sub}</p> : null}
+    </div>
+  );
+}
+
 function Chip({ a, style, onClick }: { a: Appt; style: React.CSSProperties; onClick?: () => void }) {
   const cls =
     'chip' +
@@ -73,7 +96,13 @@ function Chip({ a, style, onClick }: { a: Appt; style: React.CSSProperties; onCl
     (a.state === 'unconfirmed' ? ' warn' : '') + (a.badge ? ' hasbadge' : '') +
     (a.state === 'noshow' ? ' noshow' : '');
   return (
-    <button className={cls} style={style} onClick={onClick} title={`${a.name} · ${a.detail}`}>
+    <button
+      className={cls}
+      style={style}
+      onClick={onClick}
+      title={`${a.name} · ${a.detail}`}
+      aria-label={`${a.name}, ${a.detail}, ${Math.round(a.dur * 60)} minutes${a.late ? `, ${a.late} minutes late` : ''}${a.state === 'noshow' ? ', no-show' : ''}${a.badge ? ', unconfirmed' : ''}`}
+    >
       {a.late ? <span className="late">{a.late}m late</span> : null}
       <span className="nm">{a.name}</span>
       <span className="dt">{a.detail}</span>
@@ -97,7 +126,7 @@ function Radar({ size = 210 }: { size?: number }) {
   const target = poly(kpis.map((k) => k.target));
   const rings = [0.25, 0.5, 0.75, 1];
   return (
-    <svg width={size} height={size - 6} viewBox={`0 0 ${size} ${size - 6}`} style={{ overflow: 'visible' }}>
+    <svg width={size} height={size - 6} viewBox={`0 0 ${size} ${size - 6}`} style={{ overflow: 'visible' }} aria-hidden="true" focusable="false">
       {rings.map((g) => (
         <polygon
           key={g}
@@ -111,7 +140,7 @@ function Radar({ size = 210 }: { size?: number }) {
         const [x, y] = pt(i, 100);
         return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="#e4e7ea" strokeWidth={1} />;
       })}
-      <polygon points={target} fill="none" stroke="#b9c0c7" strokeWidth={1} strokeDasharray="3 3" />
+      <polygon points={target} fill="none" stroke="#848b94" strokeWidth={1} strokeDasharray="3 3" />
       <polygon points={actual} fill="rgba(184,203,247,.85)" stroke="#8fa3e8" strokeWidth={1.2} />
       {kpis.map((k, i) => {
         const [x, y] = pt(i, k.value);
@@ -126,10 +155,10 @@ function Radar({ size = 210 }: { size?: number }) {
         const below = k.value < k.target;
         return (
           <g key={k.label}>
-            <text x={lx} y={ly} textAnchor={anchor} fontSize="9.5" fill="#8b929b" fontFamily="Urbanist">
+            <text x={lx} y={ly} textAnchor={anchor} fontSize="10.5" fill="#5b626b" fontFamily="Urbanist">
               {k.label}
             </text>
-            <text x={lx} y={ly + 12} textAnchor={anchor} fontSize="11.5" fontWeight="500" fill={below ? '#d4562f' : '#151617'} fontFamily="Urbanist">
+            <text x={lx} y={ly + 12} textAnchor={anchor} fontSize="11.5" fontWeight="500" fill={below ? '#b8431f' : '#151617'} fontFamily="Urbanist">
               {k.value}%
             </text>
           </g>
@@ -145,7 +174,11 @@ function ProductionChart({ range }: { range: 'Today' | 'Week' | 'Month' }) {
   const max = Math.max(...series);
   const now = range === 'Today' ? productionNow : -1;
   return (
-    <div className="prod-chart">
+    <div
+      className="prod-chart"
+      role="img"
+      aria-label={`Production by ${range.toLowerCase()}: ${series.map((v, i) => `${labels[i]} ${Math.round(v)}`).join(', ')}`}
+    >
       {series.map((v, i) => (
         <div className="pcol" key={i}>
           <div className={'pstem' + (i === now ? ' on' : '')} style={{ height: 10 + (v / max) * 74 }}>
@@ -177,6 +210,9 @@ function Dashboard({
   onOffer: () => void;
   onPay: () => void;
 }) {
+  const seatAct = useAction(onSeat);
+  const payAct = useAction(onPay);
+
   const counts = useMemo(() => {
     const finished = appts.filter((a) => a.state === 'finished' || a.state === 'noshow').length;
     const inclinic = appts.filter((a) => a.state === 'inclinic').length;
@@ -246,15 +282,20 @@ function Dashboard({
             </div>
           </div>
           <div className="head-right">
-            <div className="seg small">
+            <div className="seg small" role="group" aria-label="Filter appointments">
               {(['All', 'Expected', 'In clinic', 'Finished'] as const).map((f) => (
-                <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
+                <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                   {f}
                   <span className="n">{counts[f]}</span>
                 </button>
               ))}
             </div>
-            <button className="iconbtn on-card" onClick={() => setRange(range === 'Today' ? 'Week' : 'Today')} title="Switch range">
+            <button
+              className="iconbtn on-card"
+              onClick={() => setRange(range === 'Today' ? 'Week' : 'Today')}
+              title="Switch range"
+              aria-label="Switch chart range"
+            >
               <I.arrowUR />
             </button>
           </div>
@@ -268,11 +309,12 @@ function Dashboard({
               <p>{next.detail} &middot; Ch2 &middot; in lobby</p>
               <p className="dim">Waiting 10 min &middot; Dr. Melnyk</p>
             </div>
-            <button className="btn-seat" onClick={onSeat}>
-              Seat <I.arrowR size={13} />
+            <button className="btn-seat" onClick={seatAct.run} aria-busy={seatAct.busy || undefined}>
+              Seat <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : <I.arrowR size={13} />}</span>
             </button>
           </div>
 
+          <div className="tl-scroll">
           <div className="tl">
             <div className="tl-head">
               {Array.from({ length: DAY_HOURS + 1 }).map((_, i) => (
@@ -335,6 +377,7 @@ function Dashboard({
               <div className="nowline" style={{ left: `${nowPct}%` }} />
             </div>
           </div>
+          </div>
         </div>
       </div>
 
@@ -347,7 +390,7 @@ function Dashboard({
                 {range} &middot; {money(prod)} of {money(plan)}
               </div>
             </div>
-            <button className="ic">
+                        <button className="ic" aria-label="Expand the chart">
               <I.trend />
             </button>
           </div>
@@ -370,7 +413,7 @@ function Dashboard({
               <div className="t">Chair Utilization</div>
               <div className="s">Live &middot; 4 chairs &middot; target 75%</div>
             </div>
-            <button className="ic">
+                        <button className="ic" aria-label="Chair utilization details">
               <I.tooth />
             </button>
           </div>
@@ -398,12 +441,19 @@ function Dashboard({
               <div className="t">Clinical KPIs</div>
               <div className="s">This month vs target</div>
             </div>
-            <button className="ic">
+            <button className="ic" aria-label="Clinical KPI details">
               <I.pulse size={14} />
             </button>
           </div>
           <div className="radar">
             <Radar size={178} />
+            <ul className="sr-only">
+              {kpis.map((k) => (
+                <li key={k.label}>
+                  {k.label}: {k.value}%, target {k.target}%
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="radar-note">3 of 5 below target &middot; dashed line = target</div>
           <button className="recall-btn" onClick={() => setFilter('Expected')}>
@@ -429,17 +479,17 @@ function Dashboard({
             </div>
           </div>
           <div className="head-right">
-            <button className="paybtn" onClick={onPay}>
+            <button className="paybtn" onClick={payAct.run} aria-busy={payAct.busy || undefined}>
               <I.sparkle />
               Send payment links to {finance.outstandingPatients} overdue
-              <span className="go">
-                <I.arrowR size={12} />
+              <span className="go" aria-hidden="true">
+                {payAct.busy ? <span className="spinner" /> : <I.arrowR size={12} />}
               </span>
             </button>
-            <button className="iconbtn on-card">
+            <button className="iconbtn on-card" aria-label="Filter the financial snapshot">
               <I.filter />
             </button>
-            <button className="iconbtn on-card">
+            <button className="iconbtn on-card" aria-label="Expand the financial snapshot">
               <I.arrowUR />
             </button>
           </div>
@@ -509,7 +559,13 @@ function PatientsScreen() {
         <div className="head-right">
           <div className="search" style={{ width: 260 }}>
             <I.search />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patients" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search patients"
+              aria-label="Search patients"
+              type="search"
+            />
           </div>
           <button className="ghost">
             <I.doc /> Add patient
@@ -518,6 +574,7 @@ function PatientsScreen() {
       </div>
       <div className="row-2" style={{ gridTemplateColumns: picked ? '1.4fr 1fr' : '1fr' }}>
         <div className="card card-pad">
+          <div className="tablewrap">
           <table className="table">
             <thead>
               <tr>
@@ -530,8 +587,33 @@ function PatientsScreen() {
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="empty">
+                      <p className="empty-t">No patients match &ldquo;{q}&rdquo;</p>
+                      <p className="empty-s">Try a name, a treatment or a status.</p>
+                      <button className="ghost" onClick={() => setQ('')}>
+                        Clear search
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
               {rows.map((p) => (
-                <tr key={p.id} onClick={() => setSel(p.id)} style={{ cursor: 'pointer' }}>
+                <tr
+                  key={p.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={sel === p.id}
+                  onClick={() => setSel(p.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSel(p.id);
+                    }
+                  }}
+                >
                   <td>
                     <div className="nm">{p.name}</div>
                     <div className="sub">{p.phone}</div>
@@ -562,6 +644,7 @@ function PatientsScreen() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
         {picked ? (
           <div className="card card-pad">
@@ -638,7 +721,7 @@ function AnalyticsScreen() {
               <div className="t">Production by month</div>
               <div className="s">Thousands of hryvnia</div>
             </div>
-            <button className="ic">
+                        <button className="ic" aria-label="Expand the chart">
               <I.trend />
             </button>
           </div>
@@ -665,7 +748,7 @@ function AnalyticsScreen() {
               <div className="t">Treatment mix</div>
               <div className="s">Share of visits, October</div>
             </div>
-            <button className="ic">
+            <button className="ic" aria-label="Treatment mix details">
               <I.bars size={14} />
             </button>
           </div>
@@ -690,6 +773,7 @@ function AnalyticsScreen() {
 
 function FinanceScreen() {
   const [paid, setPaid] = useState<string[]>([]);
+  const sendAll = useAction(() => setPaid(invoices.filter((i) => i.status === 'Overdue').map((i) => i.no)));
   const overdue = invoices.filter((i) => i.status === 'Overdue' && !paid.includes(i.no));
   return (
     <section className="screen">
@@ -700,8 +784,8 @@ function FinanceScreen() {
             {overdue.length} overdue &middot; {money(invoices.filter((i) => i.status !== 'Paid').reduce((s, i) => s + i.amount, 0))} open
           </div>
         </div>
-        <button className="ghost" onClick={() => setPaid(invoices.filter((i) => i.status === 'Overdue').map((i) => i.no))}>
-          <I.bolt /> Send all payment links
+        <button className="ghost" onClick={sendAll.run} aria-busy={sendAll.busy || undefined}>
+          <span aria-hidden="true">{sendAll.busy ? <span className="spinner" /> : <I.bolt />}</span> Send all payment links
         </button>
       </div>
       <div className="tiles">
@@ -718,6 +802,7 @@ function FinanceScreen() {
         ))}
       </div>
       <div className="card card-pad" style={{ marginTop: 14 }}>
+        <div className="tablewrap">
         <table className="table">
           <thead>
             <tr>
@@ -755,6 +840,7 @@ function FinanceScreen() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );
@@ -807,6 +893,7 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
               <span className="status wait">{waitlist.length}</span>
             </div>
             <div className="feed" style={{ marginTop: 6 }}>
+              {waitlist.length === 0 ? <EmptyNote title="No one is waiting for a slot" sub="New requests land here." /> : null}
               {waitlist.map((w) => (
                 <div className="feed-item" key={w.name}>
                   <div>
@@ -828,6 +915,7 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
               <span className="status grey">{recalls.length}</span>
             </div>
             <div className="feed" style={{ marginTop: 6 }}>
+              {recalls.length === 0 ? <EmptyNote title="No recalls due this week" /> : null}
               {recalls.map((r) => (
                 <div className="feed-item" key={r.name}>
                   <div>
@@ -864,6 +952,66 @@ export default function App() {
   const [voice, setVoice] = useState<'closed' | 'listening' | 'answer'>(params.get('voice') ? 'answer' : 'closed');
   const [question, setQuestion] = useState(params.get('q') || '');
   const [seated, setSeated] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
+  const panelOpen = voice !== 'closed';
+
+  useEffect(() => {
+    const label = SCREENS.find((s) => s.id === screen)?.label ?? 'Dashboard';
+    document.title = `${label} · Bdentist`;
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    mainRef.current?.focus();
+  }, [screen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === 'Escape' && document.activeElement === searchRef.current) {
+        searchRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (panelOpen) closeRef.current?.focus();
+  }, [panelOpen]);
+
+  const closePanel = () => {
+    setVoice('closed');
+    micRef.current?.focus();
+  };
+
+  const onPanelKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePanel();
+      return;
+    }
+    if (e.key !== 'Tab' || !panelRef.current) return;
+    const items = panelRef.current.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]:not([tabindex="-1"])');
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -885,35 +1033,56 @@ export default function App() {
   const nextUp = appts.find((a) => a.id === 'a6')!;
 
   return (
-    <div className="app">
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <div className="app">
       <header className="topbar">
-        <div className="nav">
-          <div className="logo">
+        <nav className="nav" aria-label="Sections">
+          <div className="logo" aria-hidden="true">
             <I.wave />
           </div>
           {SCREENS.map((s) => (
-            <button key={s.id} className={'navlink' + (screen === s.id ? ' active' : '')} onClick={() => setScreen(s.id)}>
+            <button
+              key={s.id}
+              className={'navlink' + (screen === s.id ? ' active' : '')}
+              aria-current={screen === s.id ? 'page' : undefined}
+              onClick={() => setScreen(s.id)}
+            >
               {s.icon}
               {s.label}
             </button>
           ))}
-        </div>
+        </nav>
         <div className="topbar-right">
           <div className="search">
             <I.search />
-            <input placeholder="Search patients, visits, invoices..." />
-            <span className="kbd">⌘K</span>
+            <input
+              ref={searchRef}
+              placeholder="Search patients, visits, invoices..."
+              aria-label="Search patients, visits and invoices"
+              type="search"
+            />
+            <span className="kbd" aria-hidden="true">
+              ⌘K
+            </span>
           </div>
           <button className="ghost">
             <I.doc /> Issue invoice
           </button>
-          <button className="iconbtn" onClick={() => setToast('2 reminders went out to unconfirmed patients')}>
+          <button
+            className="iconbtn"
+            aria-label="Reminders"
+            onClick={() => setToast('2 reminders went out to unconfirmed patients')}
+          >
             <I.bell />
           </button>
           <div className="avatar">EH</div>
         </div>
       </header>
 
+      <main id="main" ref={mainRef} tabIndex={-1}>
       <div className="head">
         <h1 className="greet">
           Good afternoon, <span>Emma</span>
@@ -934,12 +1103,14 @@ export default function App() {
             </span>
             <div>
               <div className="metalabel">Today</div>
-              <div className="metavalue">Thu, 29 Oct &middot; 11:40</div>
+              <div className="metavalue">
+                <time dateTime="2020-10-29T11:40">Thu, 29 Oct &middot; 11:40</time>
+              </div>
             </div>
           </div>
-          <div className="seg">
+          <div className="seg" role="group" aria-label="Reporting range">
             {(['Today', 'Week', 'Month'] as const).map((r) => (
-              <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
+              <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>
                 {r}
               </button>
             ))}
@@ -968,10 +1139,18 @@ export default function App() {
       {screen === 'analytics' && <AnalyticsScreen />}
       {screen === 'finance' && <FinanceScreen />}
       {screen === 'pulse' && <PulseScreen onAsk={ask} />}
+      </main>
 
-      {voice !== 'closed' ? (
-        <div className="vpanel">
-          <button className="vclose" onClick={() => setVoice('closed')}>
+      {panelOpen ? (
+        <div
+          className="vpanel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Lumi voice assistant"
+          ref={panelRef}
+          onKeyDown={onPanelKey}
+        >
+          <button className="vclose" ref={closeRef} onClick={closePanel} aria-label="Close the assistant">
             <I.x />
           </button>
           <div className="vhead">
@@ -987,7 +1166,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="va">
+              <div className="va" aria-live="polite">
                 {question.toLowerCase().includes('offer') ? (
                   <>
                     Chair 3 frees at <b>12:30</b> and chair 4 at <b>15:00</b>. The 3 waitlisted patients all accept{' '}
@@ -1022,7 +1201,12 @@ export default function App() {
       ) : null}
 
       <div className="voicebar">
-        <button className="micbtn" onClick={() => (voice === 'closed' ? ask('Who is next, and is chair 4 free?') : setVoice('closed'))}>
+        <button
+          className="micbtn"
+          ref={micRef}
+          aria-label={panelOpen ? 'Close the assistant' : 'Ask Lumi'}
+          onClick={() => (panelOpen ? closePanel() : ask('Who is next, and is chair 4 free?'))}
+        >
           <I.mic />
         </button>
         <span className="vb-wave">
@@ -1034,15 +1218,20 @@ export default function App() {
           Next availability <b>3:15</b> with Dr. Melnik
         </span>
         <span className="vb-chip">3 suggestions</span>
-        <button className="micbtn" onClick={() => ask('What needs my attention?')} title="Suggestions">
+        <button className="micbtn" onClick={() => ask('What needs my attention?')} title="Suggestions" aria-label="Show suggestions">
           <I.list />
         </button>
-        <button className="micbtn" onClick={() => setVoice('closed')} title="Close">
+        <button className="micbtn" onClick={closePanel} title="Close" aria-label="Close the assistant">
           <I.x />
         </button>
       </div>
 
-      {toast ? <div className="toast">{toast}</div> : null}
-    </div>
+      {toast ? (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      ) : null}
+      </div>
+    </>
   );
 }
