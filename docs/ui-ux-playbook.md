@@ -379,3 +379,16 @@ Five areas, built in this CRM's own design language (no third-party shot copied)
 - `tsc --noEmit` and `vite build` clean.
 - Headless Chromium at 1440, 1280, 1100, 900, 768 and 390, light and dark, every screen: `scrollWidth` equals the viewport everywhere and both Urbanist faces load.
 - A scripted click-through: seat, check in, the busy-chair block, finish, seat again, the visit card's reminder, Escape and focus return, `/` to open Lumi, typed questions, an action chip, the help answer, and the display menu persisting across a reload. No page errors.
+
+## Appendix: fourth pass, 2026-12-17 (one design language on every screen)
+
+Patients, Analytics, Finance and Pulse now use the dashboard's own components instead of plain headers and tiles:
+
+1. **ScreenTop:** the folder tab with a count badge that joins the main card, quick-filter pills (they toggle, `aria-pressed`), and live fact pills on the right.
+2. **CardHead:** round title icon, title and subline, with search, a `seg small` filter with counts and an icon button on the right.
+3. **Hero:** the peri next-up card, holding the one thing to act on: the next or selected patient (with the live visit action and a link to the visit card), the period's production, the overdue invoices, the most urgent feed item.
+4. **Shared cards:** `ChairUtilCard`, `KpiCard` and `FinSnapshot` are extracted from the dashboard and reused on Analytics and Finance.
+5. **Avatars** (initials on the dashboard's doctor gradients) in every patient list, and `recall-btn` actions at the foot of each stat card.
+6. Patients reads live visit state, so check-ins, seating, reminders and finishes match the dashboard, and the visit card opens from the patients screen too. Finance shares the dashboard's payment-link state.
+
+Checked: tsc and build, every screen light and dark at 1441/1440/1280/1100/768/390 with no sideways scroll, the click-through flows on Patients, Finance, Pulse and Analytics, and the dashboard flow test again.

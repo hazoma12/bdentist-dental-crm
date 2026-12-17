@@ -254,7 +254,6 @@ function Dashboard({
   onPay: () => void;
 }) {
   const seatAct = useAction(arrived ? onSeat : onCheckIn);
-  const payAct = useAction(onPay);
 
   const counts = useMemo(() => {
     const finished = appts.filter((a) => a.state === 'finished' || a.state === 'noshow').length;
@@ -534,86 +533,108 @@ function Dashboard({
           <ProductionChart range={range} />
         </div>
 
-        <div className="card card-pad">
-          <div className="chead">
-            <div>
-              <div className="t">Chair utilization</div>
-              <div className="s">Live &middot; 4 chairs &middot; target 75%</div>
-            </div>
-                        <button className="ic" aria-label="Chair utilization details">
-              <I.tooth />
-            </button>
-          </div>
-          <div className="big">
-            78<small>%</small>
-          </div>
-          <div className="small-note">average occupancy target 75% &middot; +3%</div>
-          <div className="chairgrid">
-            {chairs.map((c) => (
-              <div className={'chaircol' + (c.pct < 75 ? ' low' : '')} key={c.n}>
-                <div className="cn">Ch{c.n}</div>
-                <div className="cv">{c.pct}%</div>
-                <div className="cd">{c.note}</div>
-                <div className="bars">
-                  <div className={'fill' + (c.pct < 75 ? ' low' : '')} style={{ width: `${c.pct}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <ChairUtilCard />
 
-        <div className="card card-pad kpi-card">
-          <div className="chead">
-            <div>
-              <div className="t">Clinical KPIs</div>
-              <div className="s">This month vs target</div>
-            </div>
-            <button className="ic" aria-label="Clinical KPI details">
-              <I.pulse size={14} />
-            </button>
-          </div>
-          <div className="radar">
-            <Radar size={178} />
-            <ul className="kpi-list">
-              {kpis.map((k) => (
-                <li key={k.label} className={k.value < k.target ? 'low' : undefined}>
-                  <span className="kl">{k.label}</span>
-                  <span className="kv">
-                    {k.value}%<small> of {k.target}%</small>
-                  </span>
-                  <span className="kb" aria-hidden="true">
-                    <i style={{ width: `${k.value}%` }} />
-                    <b style={{ left: `${k.target}%` }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="radar-note">
-            {kpis.filter((k) => k.value < k.target).length} of {kpis.length} below target &middot; dashed line = target
-          </div>
-          <button className="recall-btn" onClick={() => go('pulse')}>
-            <span>Recall {recalls.length} patients</span>
-            <span className="go">
-              <I.arrowR size={12} />
-            </span>
-          </button>
-        </div>
+        <KpiCard go={go} />
       </div>
 
-      <div className="card fin">
-        <div className="fin-top">
-          <div className="head-left">
-            <span className="title-ic">
-              <I.card size={16} />
-            </span>
-            <div>
-              <div className="card-title">Financial snapshot</div>
-              <div className="card-sub">
-                Today &middot; billed {money(finance.billedToday)}
-              </div>
+      <FinSnapshot paySent={paySent} onPay={onPay} go={go} />
+    </section>
+  );
+}
+
+/* ---------------- shared cards: the dashboard's components, used on every screen ---------------- */
+function ChairUtilCard({ id }: { id?: string }) {
+  return (
+    <div className="card card-pad" id={id}>
+      <div className="chead">
+        <div>
+          <div className="t">Chair utilization</div>
+          <div className="s">Live &middot; 4 chairs &middot; target 75%</div>
+        </div>
+        <button className="ic" aria-label="Chair utilization details">
+          <I.tooth />
+        </button>
+      </div>
+      <div className="big">
+        78<small>%</small>
+      </div>
+      <div className="small-note">average occupancy target 75% &middot; +3%</div>
+      <div className="chairgrid">
+        {chairs.map((c) => (
+          <div className={'chaircol' + (c.pct < 75 ? ' low' : '')} key={c.n}>
+            <div className="cn">Ch{c.n}</div>
+            <div className="cv">{c.pct}%</div>
+            <div className="cd">{c.note}</div>
+            <div className="bars">
+              <div className={'fill' + (c.pct < 75 ? ' low' : '')} style={{ width: `${c.pct}%` }} />
             </div>
           </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({ go, id }: { go: (screen: string) => void; id?: string }) {
+  return (
+    <div className="card card-pad kpi-card" id={id}>
+      <div className="chead">
+        <div>
+          <div className="t">Clinical KPIs</div>
+          <div className="s">This month vs target</div>
+        </div>
+        <button className="ic" aria-label="Clinical KPI details">
+          <I.pulse size={14} />
+        </button>
+      </div>
+      <div className="radar">
+        <Radar size={178} />
+        <ul className="kpi-list">
+          {kpis.map((k) => (
+            <li key={k.label} className={k.value < k.target ? 'low' : undefined}>
+              <span className="kl">{k.label}</span>
+              <span className="kv">
+                {k.value}%<small> of {k.target}%</small>
+              </span>
+              <span className="kb" aria-hidden="true">
+                <i style={{ width: `${k.value}%` }} />
+                <b style={{ left: `${k.target}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="radar-note">
+        {kpis.filter((k) => k.value < k.target).length} of {kpis.length} below target &middot; dashed line = target
+      </div>
+      <button className="recall-btn" onClick={() => go('pulse')}>
+        <span>Recall {recalls.length} patients</span>
+        <span className="go">
+          <I.arrowR size={12} />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function FinSnapshot({ paySent, onPay, go, onFinance }: { paySent: boolean; onPay: () => void; go: (screen: string) => void; onFinance?: boolean }) {
+  const payAct = useAction(onPay);
+  return (
+    <div className="card fin">
+      <div className="fin-top">
+        <div className="head-left">
+          <span className="title-ic">
+            <I.card size={16} />
+          </span>
+          <div>
+            <div className="card-title">Financial snapshot</div>
+            <div className="card-sub">
+              Today &middot; billed {money(finance.billedToday)}
+            </div>
+          </div>
+        </div>
+        {onFinance ? null : (
           <div className="head-right">
             <button className="paybtn" onClick={payAct.run} aria-busy={payAct.busy || undefined} disabled={paySent}>
               {paySent ? <I.check /> : <I.sparkle />}
@@ -624,209 +645,487 @@ function Dashboard({
                 </span>
               )}
             </button>
-            <button className="iconbtn on-card" aria-label="Filter the financial snapshot">
-              <I.filter />
-            </button>
             <button className="iconbtn on-card" aria-label="Open finance" onClick={() => go('finance')}>
               <I.arrowUR />
             </button>
           </div>
-        </div>
+        )}
+      </div>
 
-        <div className="fin-body">
-          <div className="finbig">
-            {money(finance.collected)} <em>collected</em>
-          </div>
-          <div className="finmetrics">
-            <div className="metric">
-              <div className="mv">{money(finance.avgTicket)}</div>
-              <div className="ml">avg. ticket</div>
-            </div>
-            <div className="metric">
-              <div className="mv">{money(finance.patientBalance)}</div>
-              <div className="ml">patient balance</div>
-            </div>
-            <div className="metric">
-              <div className="mv">{finance.collectionRate}%</div>
-              <div className="ml">collection rate</div>
-            </div>
-          </div>
+      <div className="fin-body">
+        <div className="finbig">
+          {money(finance.collected)} <em>collected</em>
         </div>
-
-        <div className="finbar-row">
-          <div className="finbar">
-            <div className="fill" style={{ width: '62%' }}>
-              <span className="tag">
-                <I.check size={11} /> Collected {money(finance.collected)}
-              </span>
-            </div>
+        <div className="finmetrics">
+          <div className="metric">
+            <div className="mv">{money(finance.avgTicket)}</div>
+            <div className="ml">avg. ticket</div>
           </div>
-          <span className="mchip butter">
-            <I.clock size={12} /> {money(finance.pending)}
-          </span>
-          <span className="mchip grey">
-            <I.arrowUR size={12} /> {money(finance.deferred)}
-          </span>
-        </div>
-        <div className="finlegend">
-          <span>
-            Collected <b>{money(finance.collected)}</b>
-          </span>
-          <span>
-            Patient portion <b>{money(finance.patientPortion)}</b> &middot; {finance.outstandingPatients}
-          </span>
+          <div className="metric">
+            <div className="mv">{money(finance.patientBalance)}</div>
+            <div className="ml">patient balance</div>
+          </div>
+          <div className="metric">
+            <div className="mv">{finance.collectionRate}%</div>
+            <div className="ml">collection rate</div>
+          </div>
         </div>
       </div>
-    </section>
+
+      <div className="finbar-row">
+        <div className="finbar">
+          <div className="fill" style={{ width: '62%' }}>
+            <span className="tag">
+              <I.check size={11} /> Collected {money(finance.collected)}
+            </span>
+          </div>
+        </div>
+        <span className="mchip butter">
+          <I.clock size={12} /> {money(finance.pending)}
+        </span>
+        <span className="mchip grey">
+          <I.arrowUR size={12} /> {money(finance.deferred)}
+        </span>
+      </div>
+      <div className="finlegend">
+        <span>
+          Collected <b>{money(finance.collected)}</b>
+        </span>
+        <span>
+          Patient portion <b>{money(finance.patientPortion)}</b> &middot; {finance.outstandingPatients}
+        </span>
+      </div>
+    </div>
   );
 }
 
-/* ---------------- other screens ---------------- */
-function PatientsScreen({ initialQuery = '' }: { initialQuery?: string }) {
+/* ---------------- the dashboard's building blocks, shared by every screen ---------------- */
+function Av({ name }: { name: string }) {
+  const ini = name
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('');
+  const tone = [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 3;
+  return (
+    <i className={`av t${tone}`} aria-hidden="true">
+      {ini}
+    </i>
+  );
+}
+
+type TopPill = { label: string; n?: number | string; on?: boolean; onClick: () => void };
+/* the tab that joins the main card, the quick pills beside it, and live facts on the right */
+function ScreenTop({ title, count, pills, children }: { title: string; count?: number | string; pills: TopPill[]; children?: React.ReactNode }) {
+  return (
+    <div className="sched-top">
+      <h2 className="tab">
+        {title}
+        {count !== undefined ? <span className="badge">{count}</span> : null}
+      </h2>
+      <div className="pills">
+        {pills.map((p) => (
+          <button key={p.label} className={'pill' + (p.on ? ' on' : '')} aria-pressed={p.on === undefined ? undefined : p.on} onClick={p.onClick}>
+            {p.label}
+            {p.n !== undefined ? <span className="n">{p.n}</span> : null}
+          </button>
+        ))}
+      </div>
+      <div className="spacer" />
+      {children ? <div className="shift">{children}</div> : null}
+    </div>
+  );
+}
+
+function CardHead({ icon, title, sub, children }: { icon: React.ReactNode; title: string; sub: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="card-head">
+      <div className="head-left">
+        <span className="title-ic">{icon}</span>
+        <div>
+          <div className="card-title">{title}</div>
+          <div className="card-sub">{sub}</div>
+        </div>
+      </div>
+      {children ? <div className="head-right">{children}</div> : null}
+    </div>
+  );
+}
+
+function SegFilter<T extends string>({
+  label,
+  opts,
+  value,
+  onChange,
+  counts,
+}: {
+  label: string;
+  opts: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  counts?: Record<T, number>;
+}) {
+  return (
+    <div className="seg small" role="group" aria-label={label}>
+      {opts.map((o) => (
+        <button key={o} className={value === o ? 'on' : ''} aria-pressed={value === o} onClick={() => onChange(o)}>
+          {o}
+          {counts ? <span className="n">{counts[o]}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* the peri feature card from the dashboard: one thing to act on, with its action */
+function Hero({
+  k,
+  title,
+  children,
+  acts,
+  pinned,
+  done,
+  heroRef,
+}: {
+  k: string;
+  title: string;
+  children?: React.ReactNode;
+  acts?: React.ReactNode;
+  pinned?: boolean;
+  done?: boolean;
+  heroRef?: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <div ref={heroRef} className={'nextup' + (done ? ' done' : '') + (pinned ? ' pinned' : '')} aria-live="polite">
+      <div>
+        <div className="k">{k}</div>
+        <h3>{title}</h3>
+        {children}
+      </div>
+      {acts ? <div className="hero-acts">{acts}</div> : null}
+    </div>
+  );
+}
+
+function GoBtn({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button className="recall-btn" onClick={onClick} disabled={disabled}>
+      <span>{label}</span>
+      {disabled ? null : (
+        <span className="go" aria-hidden="true">
+          <I.arrowR size={12} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+const STATUS_TONE: Record<string, string> = {
+  'In clinic': 'peri',
+  'In lobby': 'ok',
+  'No-show': 'warn',
+  Unconfirmed: 'wait',
+  'Reminder sent': 'wait',
+};
+type Group = 'All' | 'Expected' | 'In clinic' | 'Finished';
+const groupOf = (a: Appt): Group => (a.state === 'inclinic' ? 'In clinic' : a.state === 'finished' || a.state === 'noshow' ? 'Finished' : 'Expected');
+
+/* ---------------- patients ---------------- */
+function PatientsScreen({
+  initialQuery = '',
+  dayAppts,
+  nextUpId,
+  actsFor,
+  onOpenVisit,
+  openVisit,
+  paySent,
+  onPay,
+  go,
+}: {
+  initialQuery?: string;
+  dayAppts: Appt[];
+  nextUpId?: string;
+  actsFor: (a: Appt) => VisitActs;
+  onOpenVisit: (a: Appt, el: HTMLElement) => void;
+  openVisit?: string;
+  paySent: boolean;
+  onPay: () => void;
+  go: (screen: string) => void;
+}) {
   const [q, setQ] = useState(initialQuery);
   useEffect(() => setQ(initialQuery), [initialQuery]);
+  const [group, setGroup] = useState<Group>('All');
+  const [only, setOnly] = useState<'' | 'balance' | 'unconfirmed'>('');
   const [sel, setSel] = useState<string | null>(null);
-  const rows = patients.filter((p) => (p.name + p.treatment + p.status).toLowerCase().includes(q.toLowerCase()));
-  const picked = patients.find((p) => p.id === sel);
+
+  // each record carries today's live visit, so check-ins and seating show here too
+  const recs = patients.map((p) => {
+    const a = dayAppts.find((x) => x.name === p.name);
+    const acts = a ? actsFor(a) : undefined;
+    const status = !a
+      ? p.status
+      : a.state === 'inclinic'
+        ? 'In clinic'
+        : a.state === 'finished'
+          ? 'Finished'
+          : a.state === 'noshow'
+            ? 'No-show'
+            : acts!.arrived
+              ? 'In lobby'
+              : a.state === 'unconfirmed'
+                ? acts!.reminded
+                  ? 'Reminder sent'
+                  : 'Unconfirmed'
+                : 'Expected';
+    return { ...p, a, acts, status };
+  });
+  const counts = { All: recs.length, Expected: 0, 'In clinic': 0, Finished: 0 } as Record<Group, number>;
+  recs.forEach((r) => r.a && counts[groupOf(r.a)]++);
+  const owing = recs.filter((r) => r.balance > 0);
+  const unconf = recs.filter((r) => r.status === 'Unconfirmed' || r.status === 'Reminder sent');
+  const rows = recs.filter(
+    (r) =>
+      (r.name + r.treatment + r.status).toLowerCase().includes(q.toLowerCase()) &&
+      (group === 'All' || (r.a && groupOf(r.a) === group)) &&
+      (only !== 'balance' || r.balance > 0) &&
+      (only !== 'unconfirmed' || unconf.includes(r)),
+  );
+  const picked = recs.find((r) => r.id === sel) ?? recs.find((r) => r.a?.id === nextUpId);
+  const seen = dayAppts.filter((a) => a.state === 'finished').length;
+  const inChair = dayAppts.filter((a) => a.state === 'inclinic').length;
+  const toCome = dayAppts.filter((a) => a.state === 'expected' || a.state === 'unconfirmed').length;
+  const overdue = invoices.filter((i) => i.status === 'Overdue');
+  const heroRef = useRef<HTMLDivElement>(null);
+  // on narrow screens the hero sits above the list, so bring it into view when a row is picked
+  const pick = (id: string) => {
+    setSel(id);
+    if (window.innerWidth < 1100) requestAnimationFrame(() => heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  };
+
+  const heroActs = (r: (typeof recs)[number]) => {
+    const a = r.a;
+    const acts = r.acts;
+    if (!a || !acts) return null;
+    const waiting = a.state === 'expected' || a.state === 'unconfirmed';
+    const main =
+      waiting && !acts.arrived ? (
+        <button className="btn-seat" onClick={acts.onCheckIn}>
+          Check in <I.check size={13} />
+        </button>
+      ) : waiting ? (
+        <button className="btn-seat" onClick={acts.onSeat} disabled={!!acts.occupant}>
+          {acts.occupant ? `Chair ${a.chair} busy` : `Seat in chair ${a.chair}`} {acts.occupant ? null : <I.arrowR size={13} />}
+        </button>
+      ) : a.state === 'inclinic' ? (
+        <button className="btn-seat" onClick={acts.onFinish}>
+          Finish visit <I.check size={13} />
+        </button>
+      ) : a.state === 'finished' ? (
+        <button className="btn-seat" onClick={acts.onInvoice}>
+          Open invoices <I.arrowR size={13} />
+        </button>
+      ) : (
+        <button className="btn-seat" onClick={acts.onWaitlist}>
+          Offer the slot <I.arrowR size={13} />
+        </button>
+      );
+    return (
+      <>
+        {main}
+        {a.state === 'unconfirmed' && !acts.arrived && !acts.reminded ? (
+          <button className="btn-text" onClick={acts.onRemind}>
+            Send reminder
+          </button>
+        ) : null}
+        <button className="btn-text" aria-expanded={openVisit === a.id} aria-haspopup="dialog" onClick={(e) => onOpenVisit(a, e.currentTarget)}>
+          Visit card
+        </button>
+      </>
+    );
+  };
+
   return (
     <section className="screen">
-      <div className="scr-head">
-        <div>
-          <h2 className="scr-title">Patients</h2>
-          <div className="scr-sub">
-            {patients.length} active records &middot; {patients.filter((p) => p.balance > 0).length} with an open balance
-          </div>
+      <ScreenTop
+        title="Patients"
+        count={recs.length}
+        pills={[
+          { label: 'Open balance', n: owing.length, on: only === 'balance', onClick: () => setOnly(only === 'balance' ? '' : 'balance') },
+          { label: 'Unconfirmed', n: unconf.length, on: only === 'unconfirmed', onClick: () => setOnly(only === 'unconfirmed' ? '' : 'unconfirmed') },
+          { label: 'Recalls', n: recalls.length, onClick: () => go('pulse') },
+        ]}
+      >
+        <div className="chairspill">
+          <span className="dot" />
+          {inChair} in the chair <span className="n">&middot; {toCome} still to come</span>
         </div>
-        <div className="head-right">
+      </ScreenTop>
+
+      <div className="card patients">
+        <CardHead icon={<I.users size={17} />} title="Patient records" sub={<>{recs.length} active records &middot; {owing.length} with an open balance</>}>
           <div className="search inline">
             <I.search />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search patients"
-              aria-label="Search patients"
-              type="search"
-            />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patients" aria-label="Search patients" type="search" />
           </div>
-          <button className="ghost">
-            <I.users /> Add patient
-          </button>
+          <SegFilter label="Filter patients by today's visit" opts={['All', 'Expected', 'In clinic', 'Finished'] as const} value={group} onChange={setGroup} counts={counts} />
+        </CardHead>
+
+        <div className="patients-body">
+          {picked ? (
+            <Hero
+              heroRef={heroRef}
+              pinned
+              k={`${sel ? 'Selected' : 'Next up'}${picked.a ? ` · ${hhmm(picked.a.start)} · Ch${picked.a.chair}` : ''}`}
+              title={picked.name}
+              acts={heroActs(picked)}
+            >
+              <p>
+                {picked.treatment} &middot; {picked.status}
+              </p>
+              <p className="dim">
+                {picked.phone} &middot; {picked.balance ? `owes ${money(picked.balance)}` : 'paid up'}
+              </p>
+              {picked.a ? <p className="dim">Dr. {doctorOf(picked.a.chair)}</p> : null}
+            </Hero>
+          ) : null}
+
+          <div className="tablewrap">
+            <table className="table stacked">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Treatment</th>
+                  <th>Last visit</th>
+                  <th>Next visit</th>
+                  <th>Balance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <div className="empty">
+                        <p className="empty-t">{q ? <>No patients match &ldquo;{q}&rdquo;</> : 'No patients in this view'}</p>
+                        <p className="empty-s">Try a name, a treatment or a status.</p>
+                        <button
+                          className="ghost"
+                          onClick={() => {
+                            setQ('');
+                            setGroup('All');
+                            setOnly('');
+                          }}
+                        >
+                          Show everyone
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : null}
+                {rows.map((p) => (
+                  <tr
+                    key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={picked?.id === p.id}
+                    onClick={() => pick(p.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        pick(p.id);
+                      }
+                    }}
+                  >
+                    <td>
+                      <div className="who">
+                        <Av name={p.name} />
+                        <div>
+                          <div className="nm">{p.name}</div>
+                          <div className="sub phone">{p.phone}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{p.treatment}</td>
+                    <td className="sub" data-label="Last visit">
+                      {p.last}
+                    </td>
+                    <td data-label="Next">{p.next}</td>
+                    <td className="num cell-end2">{p.balance ? money(p.balance) : '—'}</td>
+                    <td className="cell-end">
+                      <span className={'status ' + (STATUS_TONE[p.status] ?? 'grey')}>{p.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-      <div className="row-2" style={{ gridTemplateColumns: picked ? '1.4fr 1fr' : '1fr' }}>
+
+      <div className="grid3 even">
         <div className="card card-pad">
-          <div className="tablewrap">
-          <table className="table stacked">
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Treatment</th>
-                <th>Last visit</th>
-                <th>Next visit</th>
-                <th>Balance</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6}>
-                    <div className="empty">
-                      <p className="empty-t">No patients match &ldquo;{q}&rdquo;</p>
-                      <p className="empty-s">Try a name, a treatment or a status.</p>
-                      <button className="ghost" onClick={() => setQ('')}>
-                        Clear search
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ) : null}
-              {rows.map((p) => (
-                <tr
-                  key={p.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={sel === p.id}
-                  onClick={() => setSel(p.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSel(p.id);
-                    }
-                  }}
-                >
-                  <td>
-                    <div className="nm">{p.name}</div>
-                    <div className="sub phone">{p.phone}</div>
-                  </td>
-                  <td>{p.treatment}</td>
-                  <td className="sub" data-label="Last visit">{p.last}</td>
-                  <td data-label="Next">{p.next}</td>
-                  <td className="num cell-end2">{p.balance ? money(p.balance) : '—'}</td>
-                  <td className="cell-end">
-                    <span
-                      className={
-                        'status ' +
-                        (p.status === 'In clinic'
-                          ? 'peri'
-                          : p.status === 'In lobby'
-                            ? 'ok'
-                            : p.status === 'No-show'
-                              ? 'warn'
-                              : p.status === 'Unconfirmed'
-                                ? 'wait'
-                                : 'grey')
-                      }
-                    >
-                      {p.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </div>
-        {picked ? (
-          <div className="card card-pad">
-            <div className="chead">
-              <div>
-                <div className="t">{picked.name}</div>
-                <div className="s">{picked.treatment}</div>
-              </div>
-              <button className="ic" onClick={() => setSel(null)} aria-label="Close the patient details">
-                <I.x size={12} />
-              </button>
+          <div className="chead">
+            <div>
+              <div className="t">Visits today</div>
+              <div className="s">{dayAppts.length} booked &middot; 4 chairs</div>
             </div>
-            <div className="small-note" style={{ marginTop: 12 }}>
-              {picked.phone}
-              <br />
-              Last visit {picked.last} &middot; next {picked.next}
-            </div>
-            <div className="finmetrics" style={{ marginTop: 16 }}>
-              <div className="metric">
-                <div className="mv">{picked.balance ? money(picked.balance) : '—'}</div>
-                <div className="ml">balance</div>
-              </div>
-              <div className="metric">
-                <div className="mv">{picked.status}</div>
-                <div className="ml">today</div>
-              </div>
-            </div>
-            <button className="recall-btn" style={{ marginTop: 16 }}>
-              <span>Open chart</span>
-              <span className="go">
-                <I.arrowR size={12} />
-              </span>
+            <button className="ic" aria-label="Open today's schedule" onClick={() => go('dashboard')}>
+              <I.calendar size={14} />
             </button>
           </div>
-        ) : null}
+          <div className="big">
+            {seen}
+            <small> of {dayAppts.length}</small>
+          </div>
+          <div className="small-note">
+            finished &middot; {inChair} in the chair &middot; {toCome} still to come
+          </div>
+          <GoBtn label="Open today's schedule" onClick={() => go('dashboard')} />
+        </div>
+
+        <div className="card card-pad">
+          <div className="chead">
+            <div>
+              <div className="t">Open balances</div>
+              <div className="s">
+                {owing.length} patients &middot; {overdue.length} invoices overdue
+              </div>
+            </div>
+            <button className="ic" aria-label="Open finance" onClick={() => go('finance')}>
+              <I.card size={14} />
+            </button>
+          </div>
+          <div className="big">{money(owing.reduce((s, r) => s + r.balance, 0))}</div>
+          <div className="small-note">{money(overdue.reduce((s, i) => s + i.amount, 0))} of it is overdue</div>
+          <GoBtn
+            label={paySent ? `Payment links sent to ${overdue.length}` : `Send payment links to ${overdue.length} overdue`}
+            onClick={onPay}
+            disabled={paySent}
+          />
+        </div>
+
+        <div className="card card-pad">
+          <div className="chead">
+            <div>
+              <div className="t">Recalls due</div>
+              <div className="s">{recalls.filter((r) => /overdue/.test(r.due)).length} overdue</div>
+            </div>
+            <button className="ic" aria-label="Open recalls" onClick={() => go('pulse')}>
+              <I.bell size={14} />
+            </button>
+          </div>
+          <div className="big">{recalls.length}</div>
+          <div className="small-note">{recalls.map((r) => first(r.name)).join(', ')}</div>
+          <GoBtn label={`Recall ${recalls.length} patients`} onClick={() => go('pulse')} />
+        </div>
       </div>
     </section>
   );
 }
 
-function AnalyticsScreen() {
+/* ---------------- analytics ---------------- */
+function AnalyticsScreen({ go }: { go: (screen: string) => void }) {
   const [range, setRange] = useState<'Today' | 'Week' | 'Month'>('Month');
   // one chart, three ranges: hourly today, daily this week, monthly this half-year (thousands of hryvnia)
   const series =
@@ -837,71 +1136,83 @@ function AnalyticsScreen() {
         : monthProduction.map((m, i) => ({ label: m.label, value: m.value, on: i === monthProduction.length - 1 }));
   const max = Math.max(...series.map((m) => m.value));
   const min = Math.min(...series.map((m) => m.value));
+  const top = series.find((m) => m.value === max)!;
   const fmt = (v: number) => (range === 'Today' ? v.toFixed(1) : String(Math.round(v)));
+  const k = (v: number) => money(Math.round(v * 1000));
   const titles = { Today: 'Production by hour', Week: 'Production by day', Month: 'Production by month' };
+  const low = kpis.filter((x) => x.value < x.target);
+  const hero =
+    range === 'Today'
+      ? { k: 'Today · 09:00 to 18:00', t: money(finance.productionToday), p: `${Math.round((finance.productionToday / finance.plan) * 100)}% of the ${money(finance.plan)} plan`, d: `Busiest hour ${top.label}:00 · ${k(max)}` }
+      : range === 'Week'
+        ? { k: 'This week', t: k(series.reduce((s, m) => s + m.value, 0)), p: `Best day ${top.label} · ${k(max)}`, d: '7 days, all chairs' }
+        : { k: 'October', t: k(series[series.length - 1].value), p: '+6% vs September', d: 'Best of the last 6 months' };
   return (
     <section className="screen">
-      <div className="scr-head">
-        <div>
-          <h2 className="scr-title">Analytics</h2>
-          <div className="scr-sub">Clinic performance, October</div>
+      <ScreenTop
+        title="Analytics"
+        pills={[
+          { label: 'Treatment mix', onClick: () => scrollTo('an-mix') },
+          { label: 'Chairs', n: '78%', onClick: () => scrollTo('an-chairs') },
+          { label: 'KPIs', n: `${low.length} low`, onClick: () => scrollTo('an-kpis') },
+        ]}
+      >
+        <div className="chairspill">
+          4.9 rating <span className="n">&middot; 184 reviews</span>
         </div>
-        <div className="seg" role="group" aria-label="Chart range">
-          {(['Today', 'Week', 'Month'] as const).map((r) => (
-            <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>
-              {r}
-            </button>
-          ))}
+        <div className="chairspill">
+          <span className="dot" />
+          {low.length} of {kpis.length} KPIs below target
         </div>
-      </div>
-      <div className="tiles">
-        {[
-          { v: money(968000), l: 'Production, Oct', n: '+6% vs Sep' },
-          { v: '78%', l: 'Chair occupancy', n: 'target 75%' },
-          { v: '4.9', l: 'Patient rating', n: '184 reviews' },
-          { v: '3 of 5', l: 'KPIs below target', n: 'Acceptance, Recall, Conversion' },
-        ].map((t) => (
-          <div className="card tile" key={t.l}>
-            <div className="card-sub">{t.l}</div>
-            <div className="tv">{t.v}</div>
-            <div className="tn">{t.n}</div>
-          </div>
-        ))}
-      </div>
-      <div className="row-2">
-        <div className="card card-pad">
-          <div className="chead">
-            <div>
-              <div className="t">{titles[range]}</div>
-              <div className="s">Thousands of hryvnia</div>
-            </div>
-            <button className="ic" aria-label="Expand the chart">
-              <I.trend />
-            </button>
-          </div>
-          <div
-            className="colchart"
-            role="img"
-            aria-label={`${titles[range]}: ${series.map((m) => `${m.label} ${fmt(m.value)}`).join(', ')}`}
+      </ScreenTop>
+
+      <div className="card patients">
+        <CardHead icon={<I.trend size={17} />} title={titles[range]} sub="Thousands of hryvnia">
+          <SegFilter label="Chart range" opts={['Today', 'Week', 'Month'] as const} value={range} onChange={setRange} />
+          <button className="iconbtn on-card" aria-label="Open finance" onClick={() => go('finance')}>
+            <I.arrowUR />
+          </button>
+        </CardHead>
+        <div className="patients-body">
+          <Hero
+            k={hero.k}
+            title={hero.t}
+            acts={
+              <button className="btn-seat" onClick={() => go('finance')}>
+                Open finance <I.arrowR size={13} />
+              </button>
+            }
           >
+            <p>{hero.p}</p>
+            <p className="dim">{hero.d}</p>
+          </Hero>
+          <div className="colchart" role="img" aria-label={`${titles[range]}: ${series.map((m) => `${m.label} ${fmt(m.value)}`).join(', ')}`}>
             {series.map((m) => (
               <div key={m.label} className={'col' + (m.on ? ' on' : '')} aria-hidden="true">
                 <div className="cv">{fmt(m.value)}</div>
-                <div className="bar" style={{ height: 30 + ((m.value - min) / (max - min || 1)) * 110 }} />
+                <div className="bar" style={{ height: 30 + ((m.value - min) / (max - min || 1)) * 130 }} />
                 <div className="cl">{m.label}</div>
               </div>
             ))}
           </div>
         </div>
-        <div className="card card-pad">
+      </div>
+
+      <div className="grid3">
+        <div className="card card-pad" id="an-mix">
           <div className="chead">
             <div>
               <div className="t">Treatment mix</div>
               <div className="s">Share of visits, October</div>
             </div>
-            <button className="ic" aria-label="Treatment mix details">
+            <span className="ic" aria-hidden="true">
               <I.bars size={14} />
-            </button>
+            </span>
+          </div>
+          <span className="pill-peri">{treatmentMix[0].label} leads</span>
+          <div className="big">
+            {treatmentMix[0].value}
+            <small>%</small>
           </div>
           <div className="mix">
             {treatmentMix.map((t) => (
@@ -917,120 +1228,207 @@ function AnalyticsScreen() {
             ))}
           </div>
         </div>
+        <ChairUtilCard id="an-chairs" />
+        <KpiCard go={go} id="an-kpis" />
       </div>
     </section>
   );
 }
 
-function FinanceScreen() {
-  // sending a payment link does not make an invoice paid: it shows "Link sent" until the money arrives
+/* ---------------- finance ---------------- */
+type InvView = 'All' | 'Overdue' | 'Open' | 'Paid';
+function FinanceScreen({ paySent, onPay, go }: { paySent: boolean; onPay: () => void; go: (screen: string) => void }) {
+  // sending a payment link does not make an invoice paid: it shows "link sent" until the money arrives
   const [sent, setSent] = useState<string[]>([]);
-  const sendAll = useAction(() => setSent(invoices.filter((i) => i.status !== 'Paid').map((i) => i.no)));
+  const [view, setView] = useState<InvView>('All');
+  const viewOf = (s: string): InvView => (s === 'Overdue' ? 'Overdue' : s === 'Paid' ? 'Paid' : 'Open');
+  const isSent = (i: (typeof invoices)[number]) => sent.includes(i.no) || (paySent && i.status === 'Overdue');
+  const unpaid = invoices.filter((i) => i.status !== 'Paid');
   const overdue = invoices.filter((i) => i.status === 'Overdue');
-  const unsent = invoices.filter((i) => i.status !== 'Paid' && !sent.includes(i.no));
+  const unsent = unpaid.filter((i) => !isSent(i));
+  const overdueUnsent = overdue.filter((i) => !isSent(i));
+  const counts = { All: invoices.length, Overdue: 0, Open: 0, Paid: 0 } as Record<InvView, number>;
+  invoices.forEach((i) => counts[viewOf(i.status)]++);
+  const rows = invoices.filter((i) => view === 'All' || viewOf(i.status) === view);
+  const sendAll = useAction(() => setSent(unpaid.map((i) => i.no)));
+  const toggle = (v: InvView) => setView(view === v ? 'All' : v);
+  const overdueSum = overdue.reduce((s, i) => s + i.amount, 0);
   return (
     <section className="screen">
-      <div className="scr-head">
-        <div>
-          <h2 className="scr-title">Finance</h2>
-          <div className="scr-sub">
-            {overdue.length} overdue &middot; {money(invoices.filter((i) => i.status !== 'Paid').reduce((s, i) => s + i.amount, 0))} open
-            {sent.length ? <> &middot; {sent.length} links sent</> : null}
-          </div>
+      <ScreenTop
+        title="Invoices"
+        count={invoices.length}
+        pills={[
+          { label: 'Overdue', n: counts.Overdue, on: view === 'Overdue', onClick: () => toggle('Overdue') },
+          { label: 'Open', n: counts.Open, on: view === 'Open', onClick: () => toggle('Open') },
+          { label: 'Paid', n: counts.Paid, on: view === 'Paid', onClick: () => toggle('Paid') },
+        ]}
+      >
+        <div className="chairspill">
+          <span className="dot" />
+          {money(unpaid.reduce((s, i) => s + i.amount, 0))} open <span className="n">&middot; {overdue.length} overdue</span>
         </div>
-        <button className="ghost" onClick={sendAll.run} aria-busy={sendAll.busy || undefined} disabled={!unsent.length}>
-          <span aria-hidden="true">{sendAll.busy ? <span className="spinner" /> : <I.bolt />}</span> Send all payment links
-        </button>
-      </div>
-      <div className="tiles">
-        {[
-          { v: money(finance.billedToday), l: 'Billed today' },
-          { v: money(finance.collected), l: 'Collected this month' },
-          { v: money(finance.patientBalance), l: 'Patient balance' },
-          { v: `${finance.collectionRate}%`, l: 'Collection rate' },
-        ].map((t) => (
-          <div className="card tile" key={t.l}>
-            <div className="card-sub">{t.l}</div>
-            <div className="tv">{t.v}</div>
-          </div>
-        ))}
-      </div>
-      <div className="card card-pad" style={{ marginTop: 14 }}>
-        <div className="tablewrap">
-        <table className="table stacked">
-          <thead>
-            <tr>
-              <th>Patient</th>
-              <th>Amount</th>
-              <th>Due</th>
-              <th>Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {invoices.map((i) => {
-              const isPaid = i.status === 'Paid';
-              const isSent = sent.includes(i.no);
-              return (
-                <tr key={i.no}>
-                  <td>
-                    <div className="nm">{i.patient}</div>
-                    <div className="sub">{i.no}</div>
-                  </td>
-                  <td className="num cell-end">{money(i.amount)}</td>
-                  <td className="sub" data-label={isPaid ? undefined : 'Due'}>{isPaid ? '' : i.due}</td>
-                  <td>
-                    <span className={'status ' + (isPaid ? 'ok' : isSent ? 'peri' : i.status === 'Overdue' ? 'warn' : 'grey')}>
-                      {isPaid ? 'Paid' : isSent ? `${i.status === 'Overdue' ? 'Overdue' : 'Open'} · link sent` : i.status}
-                    </span>
-                  </td>
-                  <td className="cell-end2" style={{ textAlign: 'right' }}>
-                    {!isPaid ? (
-                      <button className="ghost sm" onClick={() => setSent((p) => (p.includes(i.no) ? p : [...p, i.no]))} disabled={isSent}>
-                        {isSent ? 'Sent' : 'Send link'}
-                      </button>
-                    ) : null}
-                  </td>
+      </ScreenTop>
+
+      <div className="card patients">
+        <CardHead
+          icon={<I.doc size={17} />}
+          title="Invoices"
+          sub={
+            <>
+              Today &middot; billed {money(finance.billedToday)}
+              {sent.length || paySent ? <> &middot; {unpaid.length - unsent.length} links sent</> : null}
+            </>
+          }
+        >
+          <SegFilter label="Filter invoices" opts={['All', 'Overdue', 'Open', 'Paid'] as const} value={view} onChange={setView} counts={counts} />
+          <button className="ghost sm" onClick={sendAll.run} aria-busy={sendAll.busy || undefined} disabled={!unsent.length}>
+            <span aria-hidden="true">{sendAll.busy ? <span className="spinner" /> : <I.bolt />}</span>
+            {unsent.length ? 'Send all links' : 'All links sent'}
+          </button>
+        </CardHead>
+
+        <div className="patients-body">
+          <Hero
+            done={!overdueUnsent.length}
+            k={`Overdue · due ${overdue[0]?.due ?? ''}`}
+            title={money(overdueSum)}
+            acts={
+              overdueUnsent.length ? (
+                <button className="btn-seat" onClick={onPay}>
+                  Send payment links <I.arrowR size={13} />
+                </button>
+              ) : null
+            }
+          >
+            <p>{joinNames(overdue.map((i) => i.patient))}</p>
+            <p className="dim">{overdueUnsent.length ? `${overdue.length} invoices, no payment link yet` : 'Payment links sent, waiting for payment'}</p>
+          </Hero>
+
+          <div className="tablewrap">
+            <table className="table stacked">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Amount</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                  <th>
+                    <span className="sr-only">Action</span>
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {rows.map((i) => {
+                  const isPaid = i.status === 'Paid';
+                  const done = isSent(i);
+                  const label = viewOf(i.status);
+                  return (
+                    <tr key={i.no}>
+                      <td>
+                        <div className="who">
+                          <Av name={i.patient} />
+                          <div>
+                            <div className="nm">{i.patient}</div>
+                            <div className="sub">{i.no}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num cell-end">{money(i.amount)}</td>
+                      <td className="sub" data-label={isPaid ? undefined : 'Due'}>
+                        {isPaid ? '' : i.due}
+                      </td>
+                      <td>
+                        <span className={'status ' + (isPaid ? 'ok' : done ? 'peri' : label === 'Overdue' ? 'warn' : 'grey')}>
+                          {isPaid ? 'Paid' : done ? `${label} · link sent` : label}
+                        </span>
+                      </td>
+                      <td className="cell-end2" style={{ textAlign: 'right' }}>
+                        {!isPaid ? (
+                          <button className="ghost sm" onClick={() => setSent((p) => (p.includes(i.no) ? p : [...p, i.no]))} disabled={done}>
+                            {done ? 'Sent' : 'Send link'}
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      <FinSnapshot onFinance paySent={paySent} onPay={onPay} go={go} />
     </section>
   );
 }
 
-function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
+/* ---------------- pulse ---------------- */
+function PulseScreen({
+  onAsk,
+  go,
+  dayAppts,
+  recallSent,
+  onRecall,
+  offerSent,
+}: {
+  onAsk: (q: string) => void;
+  go: (screen: string) => void;
+  dayAppts: Appt[];
+  recallSent: boolean;
+  onRecall: () => void;
+  offerSent: boolean;
+}) {
   const feed = [
-    { t: 'Maksym Lysenko is 15 min late', s: 'Root canal #46 · chair 1 · Dr. Kovai', time: '11:40', ic: <I.clock size={14} /> },
-    { t: '2 of 4 chairs busy', s: 'Chair 2 frees at 12:00, chair 3 at 12:30', time: '11:38', ic: <I.tooth size={14} /> },
-    { t: 'Iryna Kovalenko did not arrive', s: 'Hygiene · marked no-show · recall in 30 days', time: '10:55', ic: <I.users size={14} /> },
-    { t: '3 patients are waiting for a slot', s: 'Best fit: 16:30, 60 minutes, chair 3', time: '10:42', ic: <I.sparkle size={14} /> },
-    { t: 'Viktor Havryliuk has not confirmed', s: 'Crown #24 · today 16:30 · reminder sent 2h ago', time: '09:30', ic: <I.bell size={14} /> },
+    { t: 'Maksym Lysenko is 15 min late', s: 'Root canal #46 · chair 1 · Dr. Kovai', time: '11:40', ic: <I.clock size={14} />, q: "Who's running late?" },
+    { t: '2 of 4 chairs busy', s: 'Chair 2 frees at 12:00, chair 3 at 12:30', time: '11:38', ic: <I.tooth size={14} />, q: 'Any free slots?' },
+    { t: 'Iryna Kovalenko did not arrive', s: 'Hygiene · marked no-show · recall in 30 days', time: '10:55', ic: <I.users size={14} />, q: 'Any free slots?' },
+    { t: '3 patients are waiting for a slot', s: 'Best fit: 16:30, 60 minutes, chair 3', time: '10:42', ic: <I.sparkle size={14} />, q: 'Offer 16:30 to the waitlist' },
+    { t: 'Viktor Havryliuk has not confirmed', s: 'Crown #24 · today 16:30 · reminder sent 2h ago', time: '09:30', ic: <I.bell size={14} />, q: "Who hasn't confirmed?" },
   ];
+  const [lead, ...rest] = feed;
+  const busy = new Set(dayAppts.filter((a) => a.state === 'inclinic').map((a) => a.chair)).size;
+  const fits = waitlist.filter((w) => !/morning/i.test(w.note));
+  const overdueRecalls = recalls.filter((r) => /overdue/.test(r.due));
   return (
     <section className="screen">
-      <div className="scr-head">
-        <div>
-          <h2 className="scr-title">Pulse</h2>
-          <div className="scr-sub">What needs a decision right now</div>
+      <ScreenTop
+        title="Pulse"
+        count={feed.length}
+        pills={[
+          { label: 'Waitlist', n: waitlist.length, onClick: () => scrollTo('pu-wait') },
+          { label: 'Recalls', n: recalls.length, onClick: () => scrollTo('pu-recalls') },
+          { label: 'Open slots', n: openSlots.filter((s) => s.start > NOW).length, onClick: () => go('dashboard') },
+        ]}
+      >
+        <div className="chairspill">
+          <span className="dot" />
+          {busy} of 4 chairs busy <span className="n">&middot; next free 12:00</span>
         </div>
-        <div className="head-right">
-          <button className="ghost" onClick={() => onAsk('What needs my attention?')}>
-            <I.mic /> Ask the assistant
+      </ScreenTop>
+
+      <div className="card patients">
+        <CardHead icon={<I.pulse size={17} />} title="Live feed" sub="Today · what needs a decision right now">
+          <button className="ghost sm" onClick={() => onAsk('What needs my attention?')}>
+            <I.mic size={13} /> Ask the assistant
           </button>
-        </div>
-      </div>
-      <div className="row-2">
-        <div className="card card-pad">
-          <div className="chead">
-            <div className="t">Live feed</div>
-            <span className="status peri">Today</span>
-          </div>
-          <div className="feed" style={{ marginTop: 6 }}>
-            {feed.map((f) => (
+        </CardHead>
+        <div className="patients-body">
+          <Hero
+            k={`Most urgent · ${lead.time}`}
+            title="Maksym Lysenko"
+            acts={
+              <button className="btn-seat" onClick={() => onAsk(lead.q)}>
+                Ask Lumi <I.arrowR size={13} />
+              </button>
+            }
+          >
+            <p>Running 15 min late</p>
+            <p className="dim">{lead.s}</p>
+          </Hero>
+          <div className="feed">
+            {rest.map((f) => (
               <div className="feed-item" key={f.t}>
                 <span className="feed-ic">{f.ic}</span>
                 <div>
@@ -1038,52 +1436,77 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
                   <div className="feed-s">{f.s}</div>
                 </div>
                 <span className="feed-time">{f.time}</span>
+                <button className="gobtn" onClick={() => onAsk(f.q)} aria-label={`Ask about: ${f.t}`}>
+                  <I.arrowR size={12} />
+                </button>
               </div>
             ))}
           </div>
         </div>
-        <div>
-          <div className="card card-pad">
-            <div className="chead">
+      </div>
+
+      <div className="row-2">
+        <div className="card card-pad" id="pu-wait">
+          <div className="chead">
+            <div>
               <div className="t">Waitlist</div>
-              <span className="status wait">{waitlist.length}</span>
+              <div className="s">Waiting for a slot</div>
             </div>
-            <div className="feed" style={{ marginTop: 6 }}>
-              {waitlist.length === 0 ? <EmptyNote title="No one is waiting for a slot" sub="New requests land here." /> : null}
-              {waitlist.map((w) => (
-                <div className="feed-item" key={w.name}>
-                  <div>
-                    <div className="feed-t">{w.name}</div>
-                    <div className="feed-s">
-                      {w.need} &middot; {w.note}
-                    </div>
-                  </div>
-                  <button className="ghost sm" style={{ marginLeft: 'auto' }} onClick={() => onAsk(`Offer a slot to ${w.name}`)}>
-                    Offer
-                  </button>
-                </div>
-              ))}
-            </div>
+            <button className="ic" aria-label="Ask about the waitlist" onClick={() => onAsk('Offer 16:30 to the waitlist')}>
+              <I.sparkle size={13} />
+            </button>
           </div>
-          <div className="card card-pad" style={{ marginTop: 14 }}>
-            <div className="chead">
+          <div className="big">{waitlist.length}</div>
+          <div className="small-note">
+            {fits.length} fit the 16:30 opening{offerSent ? ' · offer sent' : ''}
+          </div>
+          <div className="feed list">
+            {waitlist.length === 0 ? <EmptyNote title="No one is waiting for a slot" sub="New requests land here." /> : null}
+            {waitlist.map((w) => (
+              <div className="feed-item" key={w.name}>
+                <Av name={w.name} />
+                <div>
+                  <div className="feed-t">{w.name}</div>
+                  <div className="feed-s">
+                    {w.need} &middot; {w.note}
+                  </div>
+                </div>
+                <button className="ghost sm" style={{ marginLeft: 'auto' }} onClick={() => onAsk(`Offer a slot to ${w.name}`)}>
+                  Offer
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card card-pad" id="pu-recalls">
+          <div className="chead">
+            <div>
               <div className="t">Recalls due</div>
-              <span className="status grey">{recalls.length}</span>
+              <div className="s">{overdueRecalls.length} overdue</div>
             </div>
-            <div className="feed" style={{ marginTop: 6 }}>
-              {recalls.length === 0 ? <EmptyNote title="No recalls due this week" /> : null}
-              {recalls.map((r) => (
-                <div className="feed-item" key={r.name}>
-                  <div>
-                    <div className="feed-t">{r.name}</div>
-                    <div className="feed-s">
-                      last {r.last} &middot; {r.due}
-                    </div>
+            <span className="ic" aria-hidden="true">
+              <I.bell size={14} />
+            </span>
+          </div>
+          <div className="big">{recalls.length}</div>
+          <div className="small-note">{recallSent ? 'Recall messages sent, waiting for bookings' : 'Hygiene and check-up recalls'}</div>
+          <div className="feed list">
+            {recalls.length === 0 ? <EmptyNote title="No recalls due this week" /> : null}
+            {recalls.map((r) => (
+              <div className="feed-item" key={r.name}>
+                <Av name={r.name} />
+                <div>
+                  <div className="feed-t">{r.name}</div>
+                  <div className="feed-s">
+                    last {r.last} &middot; {r.due}
                   </div>
                 </div>
-              ))}
-            </div>
+                {/overdue/.test(r.due) ? <span className="status warn feed-end">Overdue</span> : null}
+              </div>
+            ))}
           </div>
+          <GoBtn label={recallSent ? `Recall messages sent to ${recalls.length}` : `Recall ${recalls.length} patients`} onClick={onRecall} disabled={recallSent} />
         </div>
       </div>
     </section>
@@ -1341,6 +1764,7 @@ export default function App() {
   const [remindedIds, setRemindedIds] = useState<string[]>([]);
   const [paySent, setPaySent] = useState(false);
   const [offerSent, setOfferSent] = useState(false);
+  const [recallSent, setRecallSent] = useState(false);
   const [visitId, setVisitId] = useState<string | null>(params.get('visit'));
   const [undo, setUndo] = useState<null | { run: () => void; for: string }>(null);
   const [patientQuery, setPatientQuery] = useState('');
@@ -1517,6 +1941,10 @@ export default function App() {
     setPaySent(true);
     notify('Payment links sent to 2 overdue invoices', () => setPaySent(false));
   };
+  const sendRecall = () => {
+    setRecallSent(true);
+    notify(`Recall messages sent to ${recalls.length} patients`, () => setRecallSent(false));
+  };
   const fits = waitlist.filter((w) => !/morning/i.test(w.note));
   const sendOffer = () => {
     setOfferSent(true);
@@ -1679,29 +2107,28 @@ export default function App() {
   };
   const answer = voice === 'answer' ? lumi(question || 'What needs my attention?') : null;
 
-  const visitActs: VisitActs | null = visit
-    ? {
-        arrived: arrivedIds.includes(visit.id),
-        reminded: remindedIds.includes(visit.id),
-        occupant: occupantOf(visit.chair, visit.id),
-        onCheckIn: () => checkIn(visit),
-        onSeat: () => seat(visit),
-        onFinish: () => finish(visit),
-        onNoShow: () => noShow(visit),
-        onRemind: () => remind([visit.id]),
-        onPatient: () => {
-          setPatientQuery(visit.name);
-          setScreen('patients');
-        },
-        onInvoice: () => setScreen('finance'),
-        onWaitlist: () => setScreen('pulse'),
-        onFinishOccupant: () => {
-          const occ = occupantOf(visit.chair, visit.id);
-          if (occ) finish(occ);
-        },
-        onClose: closeVisit,
-      }
-    : null;
+  const actsFor = (v: Appt): VisitActs => ({
+    arrived: arrivedIds.includes(v.id),
+    reminded: remindedIds.includes(v.id),
+    occupant: occupantOf(v.chair, v.id),
+    onCheckIn: () => checkIn(v),
+    onSeat: () => seat(v),
+    onFinish: () => finish(v),
+    onNoShow: () => noShow(v),
+    onRemind: () => remind([v.id]),
+    onPatient: () => {
+      setPatientQuery(v.name);
+      setScreen('patients');
+    },
+    onInvoice: () => setScreen('finance'),
+    onWaitlist: () => setScreen('pulse'),
+    onFinishOccupant: () => {
+      const occ = occupantOf(v.chair, v.id);
+      if (occ) finish(occ);
+    },
+    onClose: closeVisit,
+  });
+  const visitActs: VisitActs | null = visit ? actsFor(visit) : null;
 
   return (
     <>
@@ -1823,13 +2250,34 @@ export default function App() {
           go={setScreen}
         />
       )}
-      {screen === 'patients' && <PatientsScreen initialQuery={patientQuery} />}
-      {screen === 'analytics' && <AnalyticsScreen />}
-      {screen === 'finance' && <FinanceScreen />}
-      {screen === 'pulse' && <PulseScreen onAsk={(q) => ask(q, true)} />}
+      {screen === 'patients' && (
+        <PatientsScreen
+          initialQuery={patientQuery}
+          dayAppts={dayAppts}
+          nextUpId={nextUp?.id}
+          actsFor={actsFor}
+          onOpenVisit={openVisit}
+          openVisit={visitId ?? undefined}
+          paySent={paySent}
+          onPay={sendPay}
+          go={setScreen}
+        />
+      )}
+      {screen === 'analytics' && <AnalyticsScreen go={setScreen} />}
+      {screen === 'finance' && <FinanceScreen paySent={paySent} onPay={sendPay} go={setScreen} />}
+      {screen === 'pulse' && (
+        <PulseScreen
+          onAsk={(q) => ask(q, true)}
+          go={setScreen}
+          dayAppts={dayAppts}
+          recallSent={recallSent}
+          onRecall={sendRecall}
+          offerSent={offerSent}
+        />
+      )}
       </main>
 
-      {visit && visitActs && screen === 'dashboard' ? <VisitSheet a={visit} acts={visitActs} /> : null}
+      {visit && visitActs && (screen === 'dashboard' || screen === 'patients') ? <VisitSheet a={visit} acts={visitActs} /> : null}
 
       {panelOpen ? (
         <div

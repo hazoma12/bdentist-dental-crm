@@ -1463,6 +1463,59 @@ button.vb-chip:hover { background: rgba(255, 255, 255, .2); }
 .tl { min-width: 920px; }
 .tl-scroll { scrollbar-width: thin; }
 
+/* ---------- every screen: the dashboard's tab, hero card and card heads ---------- */
+h2.tab { margin: 0; font-family: inherit; }
+.pill.on { background: var(--ink); color: var(--on-ink); }
+.pill.on .n { color: var(--on-ink-dim); }
+.pill.on:hover { background: var(--ink-hover); }
+.screen .patients-body { align-items: start; }
+.screen .nextup { align-self: stretch; }
+.nextup.pinned { align-self: start; position: sticky; top: var(--sp-4); }
+.nextup .btn-seat:disabled { opacity: .55; cursor: default; }
+.card-head .search { order: 0; width: 220px; height: 34px; background: var(--raise); }
+.recall-btn:disabled { cursor: default; opacity: .75; }
+
+.av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: .02em;
+  color: var(--on-dark);
+}
+.av.t0 { background: linear-gradient(150deg, #7d6a59, #4a3f34); }
+.av.t1 { background: linear-gradient(150deg, #666d7f, #3f4450); }
+.av.t2 { background: linear-gradient(150deg, #6d545b, #45343a); }
+.who { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.feed-item > .av { align-self: center; }
+.feed-item { align-items: center; }
+.feed.list { margin-top: var(--sp-3); }
+.feed-end { margin-left: auto; flex: none; }
+.table tr[aria-pressed='true'] td { background: var(--row-hover); }
+.table tr[aria-pressed='true'] td:first-child { box-shadow: inset 3px 0 0 var(--peri-deep); }
+
+.gobtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--raise);
+  color: var(--ink-soft);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.feed-item .gobtn { margin-left: var(--sp-2); }
+.gobtn:hover { background: var(--ink); color: var(--on-ink); }
+.screen .colchart { height: 220px; margin-top: 0; align-self: end; }
+.grid3.even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.screen .fin { margin-top: 14px; }
+.screen .small-note + .recall-btn, .screen .feed.list + .recall-btn { margin-top: var(--sp-4); }
+
 @media (max-width: 1279px) {
   /* the next-up card becomes a strip above the timeline, so the timeline gets the full width */
   .patients-body { grid-template-columns: 1fr; }
@@ -1577,4 +1630,24 @@ button.vb-chip:hover { background: rgba(255, 255, 255, .2); }
   .vb-wave i { height: 8px; }
   .chip:hover { transform: none; }
   button:active { transform: none; }
+}
+
+/* every screen at smaller widths */
+@media (max-width: 1279px) {
+  .grid3.even { grid-template-columns: 1fr 1fr; }
+  .grid3.even > :nth-child(3) { grid-column: 1 / -1; }
+  .nextup.pinned { position: static; }
+  .screen .colchart { height: 200px; }
+}
+@media (max-width: 1099px) {
+  .grid3.even { grid-template-columns: 1fr; }
+  .card-head .search { flex: 1 1 200px; width: auto; }
+}
+@media (max-width: 719px) {
+  .card-head .search { width: 100%; flex-basis: 100%; }
+  .table.stacked .who .av { width: 28px; height: 28px; }
+  .feed-item .feed-time { display: none; }
+  .feed-item .gobtn { margin-left: auto; }
+  .table.stacked tr[aria-pressed='true'] { background: var(--row-hover); box-shadow: inset 3px 0 0 var(--peri-deep); padding-left: var(--sp-3); }
+  .table.stacked tr[aria-pressed='true'] td { background: none; box-shadow: none; }
 }
