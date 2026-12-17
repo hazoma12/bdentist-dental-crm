@@ -261,7 +261,7 @@ Breakpoints, and what each one changes:
 
 Rules:
 
-- The appointment timeline is a time grid with a 1000px minimum track. Compressing it destroys the meaning of position, so below that width it scrolls horizontally inside its card with a visible edge fade. The hour header scrolls with the rows.
+- The appointment timeline is a time grid with a 920px minimum track. Compressing it destroys the meaning of position, so below that width it scrolls horizontally inside its card with a visible edge fade. The hour header scrolls with the rows.
 - Tables scroll horizontally inside their card down to 720px. Below that they stack: each row becomes a block with the name and status on top and the other cells as labelled lines (`data-label`).
 - Touch targets grow per section 4.
 - Test at 1440, 1100, 900, 768, 390 before shipping.

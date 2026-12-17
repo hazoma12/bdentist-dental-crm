@@ -540,6 +540,7 @@ button {
 .tl-body { position: relative; height: 248px; }
 
 .tl-lines { position: absolute; inset: 0; }
+.tl-lines i:last-child { transform: translateX(-1px); } /* the 18:00 line sat 1px past the track and made it scroll */
 .tl-lines i {
   position: absolute;
   top: 0;
@@ -1208,7 +1209,7 @@ tbody tr[role="button"] { cursor: pointer; }
 
 /* ---------- responsive ---------- */
 /* the time grid keeps a readable hour width; below that it scrolls inside its card */
-.tl { min-width: 1000px; }
+.tl { min-width: 920px; }
 .tl-scroll { scrollbar-width: thin; }
 
 @media (max-width: 1279px) {
