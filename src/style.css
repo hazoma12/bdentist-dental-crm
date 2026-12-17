@@ -491,6 +491,7 @@ button {
 }
 .nextup p { font-size: var(--fs-sm); margin: 0 0 2px; color: rgba(21, 22, 23, .85); }
 .nextup p.dim { color: rgba(21, 22, 23, .72); }
+.nextup.done { background: var(--grey-chip); }
 
 .btn-seat {
   align-self: flex-start;
@@ -1044,6 +1045,18 @@ button {
   z-index: 60;
   box-shadow: 0 20px 40px -20px rgba(21, 22, 23, .8);
 }
+.toast { display: flex; align-items: center; gap: var(--sp-3); }
+.toast-undo {
+  border: 0;
+  background: transparent;
+  color: var(--peri);
+  font: inherit;
+  font-weight: 500;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.toast-undo:hover { text-decoration: underline; }
 
 /* analytics bars and treatment mix (were inline styles with #8b929b, 2.88:1) */
 .colchart { display: flex; align-items: flex-end; gap: var(--sp-3); height: 196px; margin-top: var(--sp-4); }

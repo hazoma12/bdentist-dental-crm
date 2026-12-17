@@ -352,6 +352,7 @@ A UI and UX pass on the live build, viewed in a browser at 1440, 1100, 900, 768 
 8. **The range switch showed twice on Analytics and appeared on screens it did not affect.** It now shows on the dashboard only; Analytics has its own switch that changes its chart.
 9. **Sending a payment link marked the invoice Paid.** It now shows "link sent" and keeps the balance open.
 10. **The voice panel's close button covered the answer label.** Padding added, and the bar's own close button only shows while the panel is open.
+11. **The next-up hero card did nothing.** Seat only showed a toast. It now seats the patient (their chip turns dark, the In clinic and chairs-busy counts update) and moves the next visit up. A patient who has not arrived gets Check in first, then Seat. Both actions offer Undo in the toast, and when the day is done the card says no one is waiting. The voice answer for the next patient follows the same state.
 
 ### How this pass was verified
 

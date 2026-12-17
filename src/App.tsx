@@ -19,6 +19,7 @@ import {
   treatmentMix,
   waitlist,
   type Appt,
+  type ApptState,
 } from './data';
 
 /* ---------------- icons ---------------- */
@@ -79,6 +80,19 @@ function useAction(fn: () => void, ms = 600) {
   return { busy, run };
 }
 
+/* clock time for an offset in hours after DAY_START */
+const NOW = 2 + 40 / 60; // 11:40, the demo clock
+const hhmm = (h: number) => {
+  const m = Math.round((DAY_START + h) * 60);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+const span = (h: number) => {
+  const mins = Math.round(h * 60);
+  const hrs = Math.floor(mins / 60);
+  return hrs ? `${hrs} h${mins % 60 ? ` ${mins % 60} min` : ''}` : `${mins} min`;
+};
+const doctorOf = (chair: number) => chairs.find((c) => c.n === chair)!.doctor;
+
 function EmptyNote({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="empty">
@@ -88,11 +102,11 @@ function EmptyNote({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Chip({ a, style, onClick }: { a: Appt; style: React.CSSProperties; onClick?: () => void }) {
+function Chip({ a, style, onClick, next }: { a: Appt; style: React.CSSProperties; onClick?: () => void; next?: boolean }) {
   const cls =
     'chip' +
     (a.state === 'inclinic' ? ' ink' : '') +
-    (a.id === 'a6' ? ' peri' : '') +
+    (next ? ' peri' : '') +
     (a.state === 'unconfirmed' ? ' warn' : '') +
     (a.state === 'noshow' ? ' noshow' : '') +
     (a.dur < 0.75 ? ' short' : '');
@@ -102,12 +116,12 @@ function Chip({ a, style, onClick }: { a: Appt; style: React.CSSProperties; onCl
       style={style}
       onClick={onClick}
       title={`${a.name} · ${a.detail}`}
-      aria-label={`${a.name}, ${a.detail}, ${Math.round(a.dur * 60)} minutes${a.late ? `, ${a.late} minutes late` : ''}${a.state === 'noshow' ? ', no-show' : ''}${a.badge ? ', unconfirmed' : ''}`}
+      aria-label={`${a.name}, ${a.detail}, ${Math.round(a.dur * 60)} minutes${a.late ? `, ${a.late} minutes late` : ''}${a.state === 'noshow' ? ', no-show' : ''}${a.badge && a.state === 'unconfirmed' ? ', unconfirmed' : ''}${next ? ', next up' : ''}`}
     >
       {a.late ? <span className="late">{a.late}m late</span> : null}
       <span className="nm">{a.name}</span>
       <span className="dt">{a.detail}</span>
-      {a.badge ? <span className="unc">Unconfirmed</span> : null}
+      {a.badge && a.state === 'unconfirmed' ? <span className="unc">Unconfirmed</span> : null}
     </button>
   );
 }
@@ -195,6 +209,10 @@ function ProductionChart({ range }: { range: 'Today' | 'Week' | 'Month' }) {
 
 /* ---------------- dashboard ---------------- */
 function Dashboard({
+  appts,
+  nextUp,
+  arrived,
+  onCheckIn,
   filter,
   setFilter,
   range,
@@ -204,6 +222,10 @@ function Dashboard({
   onPay,
   go,
 }: {
+  appts: Appt[];
+  nextUp?: Appt;
+  arrived: boolean;
+  onCheckIn: () => void;
   go: (screen: string) => void;
   filter: string;
   setFilter: (f: string) => void;
@@ -213,7 +235,7 @@ function Dashboard({
   onOffer: () => void;
   onPay: () => void;
 }) {
-  const seatAct = useAction(onSeat);
+  const seatAct = useAction(arrived ? onSeat : onCheckIn);
   const payAct = useAction(onPay);
 
   const counts = useMemo(() => {
@@ -221,7 +243,8 @@ function Dashboard({
     const inclinic = appts.filter((a) => a.state === 'inclinic').length;
     const expected = appts.filter((a) => a.state === 'expected' || a.state === 'unconfirmed').length;
     return { All: appts.length, Expected: expected, 'In clinic': inclinic, Finished: finished };
-  }, []);
+  }, [appts]);
+  const busyChairs = new Set(appts.filter((a) => a.state === 'inclinic').map((a) => a.chair)).size;
 
   const visible = (a: Appt) => {
     if (filter === 'All') return true;
@@ -234,7 +257,6 @@ function Dashboard({
   const left = (h: number) => pct(h - DAY_START) + '%';
   const width = (d: number) => pct(d) + '%';
   const nowPct = pct(11 + 40 / 60 - DAY_START);
-  const next = appts.find((a) => a.id === 'a6')!;
 
   const prod = finance.productionToday;
   const plan = finance.plan;
@@ -268,7 +290,7 @@ function Dashboard({
             3 doctors on shift
           </div>
           <div className="chairspill">
-            <span className="dot" />2 of 4 chairs busy <span className="n">&middot; next free 12:00</span>
+            <span className="dot" />{busyChairs} of 4 chairs busy <span className="n">&middot; next free 12:00</span>
           </div>
         </div>
       </div>
@@ -300,16 +322,43 @@ function Dashboard({
         </div>
 
         <div className="patients-body">
-          <div className="nextup">
-            <div>
-              <div className="k">Next up &middot; 11:30</div>
-              <h3>{next.name}</h3>
-              <p>{next.detail} &middot; Ch{next.chair} &middot; in lobby</p>
-              <p className="dim">Waiting 10 min &middot; Dr. {chairs.find((c) => c.n === next.chair)!.doctor}</p>
-            </div>
-            <button className="btn-seat" onClick={seatAct.run} aria-busy={seatAct.busy || undefined}>
-              Seat <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : <I.arrowR size={13} />}</span>
-            </button>
+          <div className={'nextup' + (nextUp ? '' : ' done')} aria-live="polite">
+            {nextUp ? (
+              <>
+                <div>
+                  <div className="k">Next up &middot; {hhmm(nextUp.start)}</div>
+                  <h3>{nextUp.name}</h3>
+                  <p>
+                    {nextUp.detail} &middot; Ch{nextUp.chair} &middot; {arrived ? 'in lobby' : 'not checked in yet'}
+                  </p>
+                  <p className="dim">
+                    {arrived
+                      ? NOW > nextUp.start
+                        ? `Waiting ${Math.round((NOW - nextUp.start) * 60)} min`
+                        : 'Checked in early'
+                      : nextUp.state === 'unconfirmed'
+                        ? 'Visit not confirmed'
+                        : `Due in ${span(nextUp.start - NOW)}`}{' '}
+                    &middot; Dr. {doctorOf(nextUp.chair)}
+                  </p>
+                </div>
+                <button
+                  className="btn-seat"
+                  onClick={seatAct.run}
+                  aria-busy={seatAct.busy || undefined}
+                  aria-label={arrived ? `Seat ${nextUp.name} in chair ${nextUp.chair}` : `Check in ${nextUp.name}`}
+                >
+                  {arrived ? 'Seat' : 'Check in'}{' '}
+                  <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : arrived ? <I.arrowR size={13} /> : <I.check size={13} />}</span>
+                </button>
+              </>
+            ) : (
+              <div>
+                <div className="k">Next up</div>
+                <h3>No one waiting</h3>
+                <p>Every patient today is seated or finished.</p>
+              </div>
+            )}
           </div>
 
           <div className="tl-scroll">
@@ -341,7 +390,7 @@ function Dashboard({
                     {appts
                       .filter((a) => a.chair === ch && visible(a))
                       .map((a) => (
-                        <Chip key={a.id} a={a} style={{ left: left(DAY_START + a.start), width: width(a.dur) }} />
+                        <Chip key={a.id} a={a} next={a.id === nextUp?.id} style={{ left: left(DAY_START + a.start), width: width(a.dur) }} />
                       ))}
                     {openSlots
                       .filter((s) => s.chair === ch)
@@ -980,7 +1029,9 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [voice, setVoice] = useState<'closed' | 'listening' | 'answer'>(params.get('voice') ? 'answer' : 'closed');
   const [question, setQuestion] = useState(params.get('q') || '');
-  const [, setSeated] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, ApptState>>({});
+  const [arrivedIds, setArrivedIds] = useState<string[]>(['a6']);
+  const [undo, setUndo] = useState<null | { run: () => void; for: string }>(null);
   const [patientQuery, setPatientQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const micRef = useRef<HTMLButtonElement>(null);
@@ -1044,10 +1095,13 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(''), 2600);
+    if (!toast) {
+      setUndo(null);
+      return;
+    }
+    const t = setTimeout(() => setToast(''), undo?.for === toast ? 5000 : 2600);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, undo]);
 
   useEffect(() => {
     if (voice !== 'listening') return;
@@ -1060,7 +1114,16 @@ export default function App() {
     setVoice('listening');
   };
 
-  const nextUp = appts.find((a) => a.id === 'a6')!;
+  const dayAppts = useMemo(() => appts.map((a) => (overrides[a.id] ? { ...a, state: overrides[a.id] } : a)), [overrides]);
+  // the hero card shows the earliest visit that has not started: seat it, and the next one moves up
+  const nextUp = dayAppts
+    .filter((a) => a.state === 'expected' || a.state === 'unconfirmed')
+    .sort((x, y) => x.start - y.start)[0];
+  const nextArrived = !!nextUp && arrivedIds.includes(nextUp.id);
+  const notify = (text: string, revert?: () => void) => {
+    setToast(text);
+    setUndo(revert ? { run: revert, for: text } : null);
+  };
 
   return (
     <>
@@ -1160,13 +1223,30 @@ export default function App() {
 
       {screen === 'dashboard' && (
         <Dashboard
+          appts={dayAppts}
+          nextUp={nextUp}
+          arrived={nextArrived}
+          onCheckIn={() => {
+            if (!nextUp) return;
+            const id = nextUp.id;
+            setArrivedIds((xs) => [...xs, id]);
+            notify(`${nextUp.name} checked in`, () => setArrivedIds((xs) => xs.filter((x) => x !== id)));
+          }}
           filter={filter}
           setFilter={setFilter}
           range={range}
           setRange={setRange}
           onSeat={() => {
-            setSeated(true);
-            setToast(`${nextUp.name} seated in chair ${nextUp.chair} · Dr. ${chairs.find((c) => c.n === nextUp.chair)!.doctor} notified`);
+            if (!nextUp) return;
+            const id = nextUp.id;
+            setOverrides((o) => ({ ...o, [id]: 'inclinic' }));
+            notify(`${nextUp.name} seated in chair ${nextUp.chair} · Dr. ${doctorOf(nextUp.chair)} notified`, () =>
+              setOverrides((o) => {
+                const rest = { ...o };
+                delete rest[id];
+                return rest;
+              }),
+            );
           }}
           onOffer={() => {
             setToast('Offer sent to 3 waitlisted patients for 16:30');
@@ -1220,8 +1300,15 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <b>{nextUp.name}</b> is next at <b>11:30</b> in chair {nextUp.chair}, waiting 10 minutes for Dr.{' '}
-                    {chairs.find((c) => c.n === nextUp.chair)!.doctor}. Chair 4 has a 90-minute opening at <b>16:00</b>.
+                    {nextUp ? (
+                      <>
+                        <b>{nextUp.name}</b> is next at <b>{hhmm(nextUp.start)}</b> in chair {nextUp.chair} with Dr. {doctorOf(nextUp.chair)}
+                        {nextArrived ? ', already in the lobby' : ', not checked in yet'}.
+                      </>
+                    ) : (
+                      <>Every patient today is seated or finished.</>
+                    )}{' '}
+                    Chair 4 has a 90-minute opening at <b>16:00</b>.
                   </>
                 )}
               </div>
@@ -1272,6 +1359,17 @@ export default function App() {
       {toast ? (
         <div className="toast" role="status" aria-live="polite">
           {toast}
+          {undo?.for === toast ? (
+            <button
+              className="toast-undo"
+              onClick={() => {
+                undo.run();
+                setToast('');
+              }}
+            >
+              Undo
+            </button>
+          ) : null}
         </div>
       ) : null}
       </div>
