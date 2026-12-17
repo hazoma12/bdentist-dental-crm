@@ -30,10 +30,10 @@ One ramp, 14 steps, roughly a 1.12 ratio. Sizes between steps are not allowed. `
 
 | Token | px | Line height | Weight | Used for |
 | --- | --- | --- | --- | --- |
-| `--fs-micro` | 9 | 1.2 | 500 | Badge numerals, timeline hour ticks, avatar initials, eyebrow labels |
-| `--fs-2xs` | 10.5 | 1.35 | 400-500 | Column headers, metric labels, timestamps, chip meta, status pills |
-| `--fs-xs` | 11.5 | 1.4 | 400-500 | Card subtitles, feed secondary lines, table secondary lines |
-| `--fs-sm` | 12.5 | 1.45 | 400-500 | Default UI text: buttons, inputs, table cells, nav labels |
+| `--fs-micro` | 10 | 1.2 | 500 | Badge numerals, timeline hour ticks, avatar initials, eyebrow labels |
+| `--fs-2xs` | 11.5 | 1.35 | 400-500 | Column headers, metric labels, timestamps, chip meta, status pills |
+| `--fs-xs` | 12.5 | 1.4 | 400-500 | Card subtitles, feed secondary lines, table secondary lines |
+| `--fs-sm` | 13 | 1.45 | 400-500 | Default UI text: buttons, inputs, table cells, nav labels |
 | `--fs-md` | 14.5 | 1.4 | 500 | Card titles, tab label, section headers |
 | `--fs-base` | 16 | 1.35 | 400 | Metric values, panel titles |
 | `--fs-lg` | 18 | 1.3 | 500 | Screen titles |
@@ -253,16 +253,16 @@ Breakpoints, and what each one changes:
 | Width | Layout |
 | --- | --- |
 | ≥ 1280 | Full desktop: `grid3` three columns, `tiles` four, timeline full width |
-| 1100-1279 | `grid3` two columns, KPI card spans both, `tiles` two columns, greeting `--fs-5xl` |
-| 900-1099 | `grid3` one column, `row-2` one column, `patients-body` stacks (hero card above the timeline), nav scrolls horizontally |
+| 1100-1279 | `grid3` two columns, KPI card spans both, `tiles` two columns, greeting `--fs-5xl`, next-up card becomes a horizontal strip above the timeline |
+| 900-1099 | `grid3` one column, `row-2` one column, schedule tab row wraps (the tab becomes a pill), nav scrolls horizontally |
 | 720-899 | Top bar splits into two rows, search takes the full row, tables scroll inside their card |
-| < 720 | Phone: single column everywhere, `tiles` one column, timeline scrolls horizontally inside its card with a 720px minimum track, voice bar and panel go full width minus `--sp-3`, page padding `--sp-3` |
+| < 720 | Phone: nav is one scrolling row, header buttons go icon-only, `tiles` two columns, tables stack into labelled rows (`.table.stack`), voice bar and panel go full width minus `--sp-3`, page padding `--sp-3` |
 | < 390 | Not supported. Nothing is designed below this; check that it degrades, do not design for it |
 
 Rules:
 
-- The appointment timeline is a time grid. Compressing it destroys the meaning of position, so below 900px it scrolls horizontally inside its card with a visible edge fade. The hour header scrolls with the rows.
-- Tables scroll horizontally inside their card rather than dropping columns.
+- The appointment timeline is a time grid with a 1000px minimum track. Compressing it destroys the meaning of position, so below that width it scrolls horizontally inside its card with a visible edge fade. The hour header scrolls with the rows.
+- Tables scroll horizontally inside their card down to 720px. Below that they stack: each row becomes a block with the name and status on top and the other cells as labelled lines (`data-label`).
 - Touch targets grow per section 4.
 - Test at 1440, 1100, 900, 768, 390 before shipping.
 
@@ -335,3 +335,25 @@ The first pass against this playbook, on the build that was approved visually. T
 - Screenshots at 1440 for all five screens, before and after, pixel-diffed: the only differing regions are the text colours listed above.
 - Screenshots at 1100, 900, 768 and 390 after the change.
 - Keyboard pass: skip link, nav, search, actions, chips, rows, dialog, Escape, focus return.
+
+## Appendix: second pass, 2026-12-17
+
+A UI and UX pass on the live build, viewed in a browser at 1440, 1100, 900, 768 and 390.
+
+### Found and fixed
+
+1. **The bundled font had no basic letters.** `src/fonts/urbanist.woff2` was only the latin-ext subset (194 characters, no a-z or digits), so every page rendered in fallback fonts and the radar labels in a serif. Replaced with the latin and latin-ext variable subsets from `@fontsource-variable/urbanist` 5.3.1 (OFL, `src/fonts/OFL.txt`), split by `unicode-range` so the ₴ sign still comes from latin-ext. Added a real fallback stack in `--font`.
+2. **Small type was too small to read.** The ramp moved up: micro 9 → 10, 2xs 10.5 → 11.5, xs 11.5 → 12.5, sm 12.5 → 13.
+3. **The timeline scrolled sideways at 1440 and its chips collided.** The 18:00 label pushed past the card, chips at 09:xx covered the chair labels, the "15m late" badge was clipped, the Unconfirmed badge covered the patient name, and the now line ran over chip text. The chair labels now sit in their own gutter (`--tl-gut`), the last hour label aligns to the end, badges sit on the chip's top edge above the now line, and short slots get a compact chip (`.chip.short`).
+4. **Schedule data contradicted itself.** The waitlist offer chip overlapped Viktor's 16:30 visit, a "15 min" open slot overlapped another visit, Mariia's time differed between the timeline and the patient list, next-up showed the wrong chair and doctor, Recalls showed 9 when there were 4, and the voice bar named "Dr. Melnik" at 3:15 when the next opening is 12:00 with Dr. Melnyk. All now come from the same data.
+5. **Pages overflowed at 900 and 768.** The schedule pills forced a 965-973px page. The tab row now wraps below 1100.
+6. **Phone layouts broke.** Chair bars covered the chair text, the patient and finance tables were cut off, the nav took three rows, and the header wrapped. Fixed with the phone rules in section 8.
+7. **Controls that did nothing now go somewhere.** Waitlist, Recalls, open slots, the offer chip and "Recall 4 patients" open Pulse; the card arrows open Patients and Finance; Issue invoice opens Finance; global search on Enter filters the patient list.
+8. **The range switch showed twice on Analytics and appeared on screens it did not affect.** It now shows on the dashboard only; Analytics has its own switch that changes its chart.
+9. **Sending a payment link marked the invoice Paid.** It now shows "link sent" and keeps the balance open.
+10. **The voice panel's close button covered the answer label.** Padding added, and the bar's own close button only shows while the panel is open.
+
+### How this pass was verified
+
+- `tsc --noEmit` and `vite build` clean; the greps in section 9 return nothing.
+- Headless Chromium screenshots at 1440, 1100, 900, 768 and 390 for every screen: page `scrollWidth` equals the viewport at every width, and both Urbanist faces load.

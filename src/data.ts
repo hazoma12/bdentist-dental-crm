@@ -37,7 +37,7 @@ export const appts: Appt[] = [
   { id: 'a4', name: 'Maksym Lysenko', detail: 'Root canal #46', chair: 1, start: 2, dur: 1, state: 'inclinic', late: 15 },
   { id: 'a5', name: 'Taras Shevchuk', detail: 'Implant, stage 2', chair: 2, start: 2, dur: 1, state: 'inclinic' },
   { id: 'a6', name: 'Sofiia Kravets', detail: 'Braces adj.', chair: 3, start: 2.5, dur: 0.8, state: 'expected' },
-  { id: 'a7', name: 'Mariia Oliinyk', detail: 'Whitening', chair: 3, start: 4.6, dur: 1, state: 'expected' },
+  { id: 'a7', name: 'Mariia Oliinyk', detail: 'Whitening', chair: 3, start: 4 + 40 / 60, dur: 1, state: 'expected' },
   { id: 'a8', name: 'Denys Pavlenko', detail: 'Extraction #38', chair: 2, start: 5, dur: 1, state: 'expected' },
   { id: 'a9', name: 'Yuliia Romaniuk', detail: 'Hygiene', chair: 2, start: 6, dur: 1, state: 'unconfirmed' },
   { id: 'a10', name: 'Anna Moroz', detail: 'Consultation', chair: 1, start: 7, dur: 1, state: 'expected' },
@@ -48,10 +48,11 @@ export const openSlots: OpenSlot[] = [
   { id: 'o1', chair: 2, start: 3, dur: 0.5, label: '30 min' },
   { id: 'o2', chair: 1, start: 4, dur: 1, label: '60 min' },
   { id: 'o3', chair: 4, start: 7, dur: 1.5, label: '90 min' },
-  { id: 'o4', chair: 3, start: 8.45, dur: 0.55, label: '15 min' },
+  { id: 'o4', chair: 3, start: 8.5, dur: 0.5, label: '30 min' },
 ];
 
-export const offer = { chair: 3 as const, start: 6.0, dur: 1.6, label: 'Offer 16:30 to 3 waitlisted' };
+// ends at 16:25 so it never sits on top of Viktor's 16:30
+export const offer = { chair: 3 as const, start: 6.0, dur: 1.42, label: 'Offer 16:30', sub: '3 waitlisted fit' };
 
 // Production, in thousands of hryvnia, one point per hour 09:00-18:00
 export const production = [3.4, 4.6, 7.4, 5.6, 3.1, 4.4, 6.2, 4.2, 5.8, 3.5];

@@ -93,8 +93,9 @@ function Chip({ a, style, onClick }: { a: Appt; style: React.CSSProperties; onCl
     'chip' +
     (a.state === 'inclinic' ? ' ink' : '') +
     (a.id === 'a6' ? ' peri' : '') +
-    (a.state === 'unconfirmed' ? ' warn' : '') + (a.badge ? ' hasbadge' : '') +
-    (a.state === 'noshow' ? ' noshow' : '');
+    (a.state === 'unconfirmed' ? ' warn' : '') +
+    (a.state === 'noshow' ? ' noshow' : '') +
+    (a.dur < 0.75 ? ' short' : '');
   return (
     <button
       className={cls}
@@ -155,10 +156,10 @@ function Radar({ size = 210 }: { size?: number }) {
         const below = k.value < k.target;
         return (
           <g key={k.label}>
-            <text x={lx} y={ly} textAnchor={anchor} fontSize="10.5" fill="#5b626b" fontFamily="Urbanist">
+            <text x={lx} y={ly} textAnchor={anchor} fontSize="11.5" fill="#5b626b" fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
               {k.label}
             </text>
-            <text x={lx} y={ly + 12} textAnchor={anchor} fontSize="11.5" fontWeight="500" fill={below ? '#b8431f' : '#151617'} fontFamily="Urbanist">
+            <text x={lx} y={ly + 13} textAnchor={anchor} fontSize="12.5" fontWeight="500" fill={below ? '#b8431f' : '#151617'} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
               {k.value}%
             </text>
           </g>
@@ -201,7 +202,9 @@ function Dashboard({
   onSeat,
   onOffer,
   onPay,
+  go,
 }: {
+  go: (screen: string) => void;
   filter: string;
   setFilter: (f: string) => void;
   range: 'Today' | 'Week' | 'Month';
@@ -244,14 +247,14 @@ function Dashboard({
           Today&rsquo;s schedule <span className="badge">{appts.length}</span>
         </div>
         <div className="pills">
-          <button className="pill" onClick={() => setFilter('Expected')}>
+          <button className="pill" onClick={() => go('pulse')}>
             Waitlist <span className="n">{waitlist.length}</span>
           </button>
-          <button className="pill" onClick={() => setFilter('Expected')}>
-            Recalls <span className="n">{recalls.length + 5}</span>
+          <button className="pill" onClick={() => go('pulse')}>
+            Recalls <span className="n">{recalls.length}</span>
           </button>
-          <button className="pill" onClick={() => setFilter('All')}>
-            No-shows <span className="n">1</span>
+          <button className="pill" onClick={() => setFilter('Finished')}>
+            No-shows <span className="n">{appts.filter((a) => a.state === 'noshow').length}</span>
           </button>
         </div>
         <div className="spacer" />
@@ -265,7 +268,7 @@ function Dashboard({
             3 doctors on shift
           </div>
           <div className="chairspill">
-            <span className="dot" />2 of 4 chairs busy <span className="n">&middot; next free 12:30</span>
+            <span className="dot" />2 of 4 chairs busy <span className="n">&middot; next free 12:00</span>
           </div>
         </div>
       </div>
@@ -277,7 +280,7 @@ function Dashboard({
               <I.calendar size={17} />
             </span>
             <div>
-              <div className="card-title">Patients Today</div>
+              <div className="card-title">Patients today</div>
               <div className="card-sub">{appts.length} appointments &middot; 4 chairs &middot; 3 doctors</div>
             </div>
           </div>
@@ -290,12 +293,7 @@ function Dashboard({
                 </button>
               ))}
             </div>
-            <button
-              className="iconbtn on-card"
-              onClick={() => setRange(range === 'Today' ? 'Week' : 'Today')}
-              title="Switch range"
-              aria-label="Switch chart range"
-            >
+            <button className="iconbtn on-card" onClick={() => go('patients')} title="Open patients" aria-label="Open the patient list">
               <I.arrowUR />
             </button>
           </div>
@@ -306,8 +304,8 @@ function Dashboard({
             <div>
               <div className="k">Next up &middot; 11:30</div>
               <h3>{next.name}</h3>
-              <p>{next.detail} &middot; Ch2 &middot; in lobby</p>
-              <p className="dim">Waiting 10 min &middot; Dr. Melnyk</p>
+              <p>{next.detail} &middot; Ch{next.chair} &middot; in lobby</p>
+              <p className="dim">Waiting 10 min &middot; Dr. {chairs.find((c) => c.n === next.chair)!.doctor}</p>
             </div>
             <button className="btn-seat" onClick={seatAct.run} aria-busy={seatAct.busy || undefined}>
               Seat <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : <I.arrowR size={13} />}</span>
@@ -318,7 +316,7 @@ function Dashboard({
           <div className="tl">
             <div className="tl-head">
               {Array.from({ length: DAY_HOURS + 1 }).map((_, i) => (
-                <span key={i} style={{ left: `${(i / DAY_HOURS) * 100}%` }}>
+                <span key={i} className={i === DAY_HOURS ? 'end' : undefined} style={{ left: `${(i / DAY_HOURS) * 100}%` }}>
                   {String(DAY_START + i).padStart(2, '0')}:00
                 </span>
               ))}
@@ -350,12 +348,20 @@ function Dashboard({
                       .map((s) => (
                         <button
                           key={s.id}
-                          className="chip dashed"
+                          className={'chip dashed' + (s.dur < 0.75 ? ' short' : '')}
                           style={{ left: left(DAY_START + s.start), width: width(s.dur) }}
-                          onClick={() => setFilter('Expected')}
+                          onClick={() => go('pulse')}
+                          title={`Open slot, ${s.label}: offer it to the waitlist`}
+                          aria-label={`Open slot, ${s.label}, chair ${ch}`}
                         >
-                          <span className="nm">+ Open slot</span>
-                          <span className="dt">{s.label}</span>
+                          {s.dur < 0.75 ? (
+                            <span className="nm">+{s.label.replace(' min', 'm')}</span>
+                          ) : (
+                            <>
+                              <span className="nm">+ Open slot</span>
+                              <span className="dt">{s.label}</span>
+                            </>
+                          )}
                         </button>
                       ))}
                     {ch === offer.chair ? (
@@ -363,9 +369,14 @@ function Dashboard({
                         className="chip offer"
                         style={{ left: left(DAY_START + offer.start), width: width(offer.dur) }}
                         onClick={onOffer}
+                        title={`${offer.label} to ${offer.sub}`}
+                        aria-label={`${offer.label} to the waitlist, ${offer.sub}`}
                       >
                         <I.sparkle />
-                        <span className="nm">{offer.label}</span>
+                        <span className="txt">
+                          <span className="nm">{offer.label}</span>
+                          <span className="dt">{offer.sub}</span>
+                        </span>
                         <span className="go">
                           <I.arrowR size={12} />
                         </span>
@@ -410,7 +421,7 @@ function Dashboard({
         <div className="card card-pad">
           <div className="chead">
             <div>
-              <div className="t">Chair Utilization</div>
+              <div className="t">Chair utilization</div>
               <div className="s">Live &middot; 4 chairs &middot; target 75%</div>
             </div>
                         <button className="ic" aria-label="Chair utilization details">
@@ -456,8 +467,8 @@ function Dashboard({
             </ul>
           </div>
           <div className="radar-note">3 of 5 below target &middot; dashed line = target</div>
-          <button className="recall-btn" onClick={() => setFilter('Expected')}>
-            <span>Recall 9 patients</span>
+          <button className="recall-btn" onClick={() => go('pulse')}>
+            <span>Recall {recalls.length} patients</span>
             <span className="go">
               <I.arrowR size={12} />
             </span>
@@ -472,7 +483,7 @@ function Dashboard({
               <I.card size={16} />
             </span>
             <div>
-              <div className="card-title">Financial Snapshot</div>
+              <div className="card-title">Financial snapshot</div>
               <div className="card-sub">
                 Today &middot; billed {money(finance.billedToday)}
               </div>
@@ -489,7 +500,7 @@ function Dashboard({
             <button className="iconbtn on-card" aria-label="Filter the financial snapshot">
               <I.filter />
             </button>
-            <button className="iconbtn on-card" aria-label="Expand the financial snapshot">
+            <button className="iconbtn on-card" aria-label="Open finance" onClick={() => go('finance')}>
               <I.arrowUR />
             </button>
           </div>
@@ -544,8 +555,9 @@ function Dashboard({
 }
 
 /* ---------------- other screens ---------------- */
-function PatientsScreen() {
-  const [q, setQ] = useState('');
+function PatientsScreen({ initialQuery = '' }: { initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
+  useEffect(() => setQ(initialQuery), [initialQuery]);
   const [sel, setSel] = useState<string | null>(null);
   const rows = patients.filter((p) => (p.name + p.treatment + p.status).toLowerCase().includes(q.toLowerCase()));
   const picked = patients.find((p) => p.id === sel);
@@ -553,11 +565,13 @@ function PatientsScreen() {
     <section className="screen">
       <div className="scr-head">
         <div>
-          <div className="scr-title">Patients</div>
-          <div className="scr-sub">{patients.length} active records &middot; 3 with an open balance</div>
+          <h2 className="scr-title">Patients</h2>
+          <div className="scr-sub">
+            {patients.length} active records &middot; {patients.filter((p) => p.balance > 0).length} with an open balance
+          </div>
         </div>
         <div className="head-right">
-          <div className="search" style={{ width: 260 }}>
+          <div className="search inline">
             <I.search />
             <input
               value={q}
@@ -568,14 +582,14 @@ function PatientsScreen() {
             />
           </div>
           <button className="ghost">
-            <I.doc /> Add patient
+            <I.users /> Add patient
           </button>
         </div>
       </div>
       <div className="row-2" style={{ gridTemplateColumns: picked ? '1.4fr 1fr' : '1fr' }}>
         <div className="card card-pad">
           <div className="tablewrap">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Patient</th>
@@ -616,13 +630,13 @@ function PatientsScreen() {
                 >
                   <td>
                     <div className="nm">{p.name}</div>
-                    <div className="sub">{p.phone}</div>
+                    <div className="sub phone">{p.phone}</div>
                   </td>
                   <td>{p.treatment}</td>
-                  <td className="sub">{p.last}</td>
-                  <td>{p.next}</td>
-                  <td>{p.balance ? money(p.balance) : '—'}</td>
-                  <td>
+                  <td className="sub" data-label="Last visit">{p.last}</td>
+                  <td data-label="Next">{p.next}</td>
+                  <td className="num cell-end2">{p.balance ? money(p.balance) : '—'}</td>
+                  <td className="cell-end">
                     <span
                       className={
                         'status ' +
@@ -653,7 +667,7 @@ function PatientsScreen() {
                 <div className="t">{picked.name}</div>
                 <div className="s">{picked.treatment}</div>
               </div>
-              <button className="ic" onClick={() => setSel(null)}>
+              <button className="ic" onClick={() => setSel(null)} aria-label="Close the patient details">
                 <I.x size={12} />
               </button>
             </div>
@@ -664,7 +678,7 @@ function PatientsScreen() {
             </div>
             <div className="finmetrics" style={{ marginTop: 16 }}>
               <div className="metric">
-                <div className="mv">{picked.balance ? money(picked.balance) : '0'}</div>
+                <div className="mv">{picked.balance ? money(picked.balance) : '—'}</div>
                 <div className="ml">balance</div>
               </div>
               <div className="metric">
@@ -686,24 +700,37 @@ function PatientsScreen() {
 }
 
 function AnalyticsScreen() {
-  const max = Math.max(...monthProduction.map((m) => m.value));
+  const [range, setRange] = useState<'Today' | 'Week' | 'Month'>('Month');
+  // one chart, three ranges: hourly today, daily this week, monthly this half-year (thousands of hryvnia)
+  const series =
+    range === 'Today'
+      ? production.map((v, i) => ({ label: productionHours[i], value: v, on: i === productionNow }))
+      : range === 'Week'
+        ? [42, 51, 47, 56, 61, 58, 64].map((v, i) => ({ label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i], value: v, on: i === 3 }))
+        : monthProduction.map((m, i) => ({ label: m.label, value: m.value, on: i === monthProduction.length - 1 }));
+  const max = Math.max(...series.map((m) => m.value));
+  const min = Math.min(...series.map((m) => m.value));
+  const fmt = (v: number) => (range === 'Today' ? v.toFixed(1) : String(Math.round(v)));
+  const titles = { Today: 'Production by hour', Week: 'Production by day', Month: 'Production by month' };
   return (
     <section className="screen">
       <div className="scr-head">
         <div>
-          <div className="scr-title">Analytics</div>
-          <div className="scr-sub">Clinic performance this quarter</div>
+          <h2 className="scr-title">Analytics</h2>
+          <div className="scr-sub">Clinic performance, October</div>
         </div>
-        <div className="seg">
-          <button>Today</button>
-          <button>Week</button>
-          <button className="on">Month</button>
+        <div className="seg" role="group" aria-label="Chart range">
+          {(['Today', 'Week', 'Month'] as const).map((r) => (
+            <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>
+              {r}
+            </button>
+          ))}
         </div>
       </div>
       <div className="tiles">
         {[
           { v: money(968000), l: 'Production, Oct', n: '+6% vs Sep' },
-          { v: '88%', l: 'Chair occupancy', n: 'target 75%' },
+          { v: '78%', l: 'Chair occupancy', n: 'target 75%' },
           { v: '4.9', l: 'Patient rating', n: '184 reviews' },
           { v: '3 of 5', l: 'KPIs below target', n: 'Acceptance, Recall, Conversion' },
         ].map((t) => (
@@ -718,26 +745,23 @@ function AnalyticsScreen() {
         <div className="card card-pad">
           <div className="chead">
             <div>
-              <div className="t">Production by month</div>
+              <div className="t">{titles[range]}</div>
               <div className="s">Thousands of hryvnia</div>
             </div>
-                        <button className="ic" aria-label="Expand the chart">
+            <button className="ic" aria-label="Expand the chart">
               <I.trend />
             </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, height: 180, marginTop: 18 }}>
-            {monthProduction.map((m) => (
-              <div key={m.label} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontSize: 11, color: '#8b929b' }}>{m.value}</div>
-                <div
-                  style={{
-                    width: '100%',
-                    height: 46 + ((m.value - 690) / (max - 690)) * 104,
-                    borderRadius: 10,
-                    background: m.label === 'Oct' ? 'var(--ink)' : 'var(--peri)',
-                  }}
-                />
-                <div style={{ fontSize: 11, color: '#8b929b' }}>{m.label}</div>
+          <div
+            className="colchart"
+            role="img"
+            aria-label={`${titles[range]}: ${series.map((m) => `${m.label} ${fmt(m.value)}`).join(', ')}`}
+          >
+            {series.map((m) => (
+              <div key={m.label} className={'col' + (m.on ? ' on' : '')} aria-hidden="true">
+                <div className="cv">{fmt(m.value)}</div>
+                <div className="bar" style={{ height: 30 + ((m.value - min) / (max - min || 1)) * 110 }} />
+                <div className="cl">{m.label}</div>
               </div>
             ))}
           </div>
@@ -752,15 +776,15 @@ function AnalyticsScreen() {
               <I.bars size={14} />
             </button>
           </div>
-          <div style={{ marginTop: 14 }}>
+          <div className="mix">
             {treatmentMix.map((t) => (
-              <div key={t.label} style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
+              <div key={t.label} className="mix-row">
+                <div className="mix-top">
                   <span>{t.label}</span>
-                  <span style={{ color: '#8b929b' }}>{t.value}%</span>
+                  <span>{t.value}%</span>
                 </div>
-                <div style={{ height: 8, borderRadius: 4, background: '#e9ebee' }}>
-                  <div style={{ width: `${t.value * 2.4}%`, height: '100%', borderRadius: 4, background: 'var(--peri-deep)' }} />
+                <div className="mix-track">
+                  <div className="mix-fill" style={{ width: `${(t.value / treatmentMix[0].value) * 100}%` }} />
                 </div>
               </div>
             ))}
@@ -772,19 +796,22 @@ function AnalyticsScreen() {
 }
 
 function FinanceScreen() {
-  const [paid, setPaid] = useState<string[]>([]);
-  const sendAll = useAction(() => setPaid(invoices.filter((i) => i.status === 'Overdue').map((i) => i.no)));
-  const overdue = invoices.filter((i) => i.status === 'Overdue' && !paid.includes(i.no));
+  // sending a payment link does not make an invoice paid: it shows "Link sent" until the money arrives
+  const [sent, setSent] = useState<string[]>([]);
+  const sendAll = useAction(() => setSent(invoices.filter((i) => i.status !== 'Paid').map((i) => i.no)));
+  const overdue = invoices.filter((i) => i.status === 'Overdue');
+  const unsent = invoices.filter((i) => i.status !== 'Paid' && !sent.includes(i.no));
   return (
     <section className="screen">
       <div className="scr-head">
         <div>
-          <div className="scr-title">Finance</div>
+          <h2 className="scr-title">Finance</h2>
           <div className="scr-sub">
             {overdue.length} overdue &middot; {money(invoices.filter((i) => i.status !== 'Paid').reduce((s, i) => s + i.amount, 0))} open
+            {sent.length ? <> &middot; {sent.length} links sent</> : null}
           </div>
         </div>
-        <button className="ghost" onClick={sendAll.run} aria-busy={sendAll.busy || undefined}>
+        <button className="ghost" onClick={sendAll.run} aria-busy={sendAll.busy || undefined} disabled={!unsent.length}>
           <span aria-hidden="true">{sendAll.busy ? <span className="spinner" /> : <I.bolt />}</span> Send all payment links
         </button>
       </div>
@@ -803,10 +830,9 @@ function FinanceScreen() {
       </div>
       <div className="card card-pad" style={{ marginTop: 14 }}>
         <div className="tablewrap">
-        <table className="table">
+        <table className="table stack">
           <thead>
             <tr>
-              <th>Invoice</th>
               <th>Patient</th>
               <th>Amount</th>
               <th>Due</th>
@@ -816,22 +842,25 @@ function FinanceScreen() {
           </thead>
           <tbody>
             {invoices.map((i) => {
-              const isPaid = i.status === 'Paid' || paid.includes(i.no);
+              const isPaid = i.status === 'Paid';
+              const isSent = sent.includes(i.no);
               return (
                 <tr key={i.no}>
-                  <td className="nm">{i.no}</td>
-                  <td>{i.patient}</td>
-                  <td>{money(i.amount)}</td>
-                  <td className="sub">{i.due}</td>
                   <td>
-                    <span className={'status ' + (isPaid ? 'ok' : i.status === 'Overdue' ? 'warn' : 'grey')}>
-                      {isPaid ? 'Paid' : i.status}
+                    <div className="nm">{i.patient}</div>
+                    <div className="sub">{i.no}</div>
+                  </td>
+                  <td className="num cell-end">{money(i.amount)}</td>
+                  <td className="sub" data-label={isPaid ? undefined : 'Due'}>{isPaid ? '' : i.due}</td>
+                  <td>
+                    <span className={'status ' + (isPaid ? 'ok' : isSent ? 'peri' : i.status === 'Overdue' ? 'warn' : 'grey')}>
+                      {isPaid ? 'Paid' : isSent ? `${i.status === 'Overdue' ? 'Overdue' : 'Open'} · link sent` : i.status}
                     </span>
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="cell-end2" style={{ textAlign: 'right' }}>
                     {!isPaid ? (
-                      <button className="ghost" style={{ height: 28, fontSize: 11.5 }} onClick={() => setPaid((p) => [...p, i.no])}>
-                        Send link
+                      <button className="ghost sm" onClick={() => setSent((p) => (p.includes(i.no) ? p : [...p, i.no]))} disabled={isSent}>
+                        {isSent ? 'Sent' : 'Send link'}
                       </button>
                     ) : null}
                   </td>
@@ -849,7 +878,7 @@ function FinanceScreen() {
 function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
   const feed = [
     { t: 'Maksym Lysenko is 15 min late', s: 'Root canal #46 · chair 1 · Dr. Kovai', time: '11:40', ic: <I.clock size={14} /> },
-    { t: '2 of 4 chairs busy', s: 'Chair 3 frees at 12:30, chair 4 at 15:00', time: '11:38', ic: <I.tooth size={14} /> },
+    { t: '2 of 4 chairs busy', s: 'Chair 2 frees at 12:00, chair 3 at 12:30', time: '11:38', ic: <I.tooth size={14} /> },
     { t: 'Iryna Kovalenko did not arrive', s: 'Hygiene · marked no-show · recall in 30 days', time: '10:55', ic: <I.users size={14} /> },
     { t: '3 patients are waiting for a slot', s: 'Best fit: 16:30, 60 minutes, chair 3', time: '10:42', ic: <I.sparkle size={14} /> },
     { t: 'Viktor Havryliuk has not confirmed', s: 'Crown #24 · today 16:30 · reminder sent 2h ago', time: '09:30', ic: <I.bell size={14} /> },
@@ -858,7 +887,7 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
     <section className="screen">
       <div className="scr-head">
         <div>
-          <div className="scr-title">Pulse</div>
+          <h2 className="scr-title">Pulse</h2>
           <div className="scr-sub">What needs a decision right now</div>
         </div>
         <div className="head-right">
@@ -902,7 +931,7 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
                       {w.need} &middot; {w.note}
                     </div>
                   </div>
-                  <button className="ghost" style={{ height: 28, fontSize: 11.5, marginLeft: 'auto' }} onClick={() => onAsk(`Offer a slot to ${w.name}`)}>
+                  <button className="ghost sm" style={{ marginLeft: 'auto' }} onClick={() => onAsk(`Offer a slot to ${w.name}`)}>
                     Offer
                   </button>
                 </div>
@@ -951,7 +980,8 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [voice, setVoice] = useState<'closed' | 'listening' | 'answer'>(params.get('voice') ? 'answer' : 'closed');
   const [question, setQuestion] = useState(params.get('q') || '');
-  const [seated, setSeated] = useState(false);
+  const [, setSeated] = useState(false);
+  const [patientQuery, setPatientQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const micRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1061,15 +1091,21 @@ export default function App() {
             <input
               ref={searchRef}
               placeholder="Search patients, visits, invoices..."
-              aria-label="Search patients, visits and invoices"
+              aria-label="Search patients, visits and invoices. Press Enter to search."
               type="search"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setPatientQuery(e.currentTarget.value.trim());
+                  setScreen('patients');
+                }
+              }}
             />
             <span className="kbd" aria-hidden="true">
               ⌘K
             </span>
           </div>
-          <button className="ghost">
-            <I.doc /> Issue invoice
+          <button className="ghost" onClick={() => setScreen('finance')}>
+            <I.doc /> <span className="lbl">Issue invoice</span>
           </button>
           <button
             className="iconbtn"
@@ -1078,7 +1114,9 @@ export default function App() {
           >
             <I.bell />
           </button>
-          <div className="avatar">EH</div>
+          <div className="avatar" role="img" aria-label="Signed in as Emma H.">
+            EH
+          </div>
         </div>
       </header>
 
@@ -1108,6 +1146,7 @@ export default function App() {
               </div>
             </div>
           </div>
+          {screen === 'dashboard' ? (
           <div className="seg" role="group" aria-label="Reporting range">
             {(['Today', 'Week', 'Month'] as const).map((r) => (
               <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>
@@ -1115,6 +1154,7 @@ export default function App() {
               </button>
             ))}
           </div>
+          ) : null}
         </div>
       </div>
 
@@ -1126,16 +1166,17 @@ export default function App() {
           setRange={setRange}
           onSeat={() => {
             setSeated(true);
-            setToast(`${nextUp.name} seated in chair 2 · Dr. Melnyk notified`);
+            setToast(`${nextUp.name} seated in chair ${nextUp.chair} · Dr. ${chairs.find((c) => c.n === nextUp.chair)!.doctor} notified`);
           }}
           onOffer={() => {
             setToast('Offer sent to 3 waitlisted patients for 16:30');
             ask('Offer 16:30 to the 3 waitlisted patients');
           }}
           onPay={() => setToast('Payment links sent to 2 overdue invoices')}
+          go={setScreen}
         />
       )}
-      {screen === 'patients' && <PatientsScreen />}
+      {screen === 'patients' && <PatientsScreen initialQuery={patientQuery} />}
       {screen === 'analytics' && <AnalyticsScreen />}
       {screen === 'finance' && <FinanceScreen />}
       {screen === 'pulse' && <PulseScreen onAsk={ask} />}
@@ -1169,7 +1210,7 @@ export default function App() {
               <div className="va" aria-live="polite">
                 {question.toLowerCase().includes('offer') ? (
                   <>
-                    Chair 3 frees at <b>12:30</b> and chair 4 at <b>15:00</b>. The 3 waitlisted patients all accept{' '}
+                    Chair 2 frees at <b>12:00</b> and chair 3 at <b>12:30</b>. The 3 waitlisted patients all accept{' '}
                     <b>16:30</b>, 60 minutes with Dr. Sydorenko. I drafted the three messages; nothing is sent yet.
                   </>
                 ) : question.toLowerCase().includes('attention') ? (
@@ -1179,8 +1220,8 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <b>{nextUp.name}</b> is next at <b>11:30</b> in chair 2, waiting 10 minutes for Dr. Melnyk. Chair 4 is free from
-                    15:00.
+                    <b>{nextUp.name}</b> is next at <b>11:30</b> in chair {nextUp.chair}, waiting 10 minutes for Dr.{' '}
+                    {chairs.find((c) => c.n === nextUp.chair)!.doctor}. Chair 4 has a 90-minute opening at <b>16:00</b>.
                   </>
                 )}
               </div>
@@ -1215,15 +1256,17 @@ export default function App() {
           ))}
         </span>
         <span className="vb-txt">
-          Next availability <b>3:15</b> with Dr. Melnik
+          Next open slot <b>12:00</b> &middot; chair 2, Dr. Melnyk
         </span>
         <span className="vb-chip">3 suggestions</span>
         <button className="micbtn" onClick={() => ask('What needs my attention?')} title="Suggestions" aria-label="Show suggestions">
           <I.list />
         </button>
-        <button className="micbtn" onClick={closePanel} title="Close" aria-label="Close the assistant">
-          <I.x />
-        </button>
+        {panelOpen ? (
+          <button className="micbtn" onClick={closePanel} title="Close" aria-label="Close the assistant">
+            <I.x />
+          </button>
+        ) : null}
       </div>
 
       {toast ? (
