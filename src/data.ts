@@ -52,7 +52,7 @@ export const openSlots: OpenSlot[] = [
 ];
 
 // ends at 16:25 so it never sits on top of Viktor's 16:30
-export const offer = { chair: 3 as const, start: 6.0, dur: 1.42, label: 'Offer 16:30', sub: '3 waitlisted fit' };
+export const offer = { chair: 3 as const, start: 6.0, dur: 1.42, label: 'Offer 16:30', sub: '2 waitlisted fit' };
 
 // Production, in thousands of hryvnia, one point per hour 09:00-18:00
 export const production = [3.4, 4.6, 7.4, 5.6, 3.1, 4.4, 6.2, 4.2, 5.8, 3.5];

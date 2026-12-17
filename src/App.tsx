@@ -61,6 +61,9 @@ const I = {
   phone: ({ size = 15 }: IconProps) => svg('M21 16.9v2.6a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.7 2 2 0 0 1 3.1 1.5h2.6a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L6.8 9.3a16 16 0 0 0 6 6l1.2-1.1a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z', size),
   video: ({ size = 15 }: IconProps) => svg('M15.5 9.5l6-3.5v12l-6-3.5M2.5 7.5h13v9h-13z', size),
   bolt: ({ size = 13 }: IconProps) => svg('M13 2.5L4 14h6l-1 7.5L20 10h-6l-1-7.5z', size),
+  sliders: ({ size = 15 }: IconProps) => svg('M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', size),
+  send: ({ size = 14 }: IconProps) => svg('M21 3L10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z', size),
+  user: ({ size = 14 }: IconProps) => svg('M19.5 20.5v-1.5a4 4 0 0 0-4-4h-7a4 4 0 0 0-4 4v1.5M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', size),
 };
 
 /* ---------------- small bits ---------------- */
@@ -102,19 +105,22 @@ function EmptyNote({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Chip({ a, style, onClick, next }: { a: Appt; style: React.CSSProperties; onClick?: () => void; next?: boolean }) {
+function Chip({ a, style, onClick, next, open }: { a: Appt; style: React.CSSProperties; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; next?: boolean; open?: boolean }) {
   const cls =
     'chip' +
     (a.state === 'inclinic' ? ' ink' : '') +
     (next ? ' peri' : '') +
     (a.state === 'unconfirmed' ? ' warn' : '') +
     (a.state === 'noshow' ? ' noshow' : '') +
-    (a.dur < 0.75 ? ' short' : '');
+    (a.dur < 0.75 ? ' short' : '') +
+    (open ? ' open' : '');
   return (
     <button
       className={cls}
       style={style}
       onClick={onClick}
+      aria-haspopup="dialog"
+      aria-expanded={open}
       title={`${a.name} · ${a.detail}`}
       aria-label={`${a.name}, ${a.detail}, ${Math.round(a.dur * 60)} minutes${a.late ? `, ${a.late} minutes late` : ''}${a.state === 'noshow' ? ', no-show' : ''}${a.badge && a.state === 'unconfirmed' ? ', unconfirmed' : ''}${next ? ', next up' : ''}`}
     >
@@ -147,20 +153,20 @@ function Radar({ size = 210 }: { size?: number }) {
           key={g}
           points={poly(kpis.map(() => g * 100))}
           fill="none"
-          stroke="#e4e7ea"
+          style={{ stroke: 'var(--radar-grid)' }}
           strokeWidth={1}
         />
       ))}
       {kpis.map((_, i) => {
         const [x, y] = pt(i, 100);
-        return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="#e4e7ea" strokeWidth={1} />;
+        return <line key={i} x1={cx} y1={cy} x2={x} y2={y} style={{ stroke: 'var(--radar-grid)' }} strokeWidth={1} />;
       })}
-      <polygon points={target} fill="none" stroke="#848b94" strokeWidth={1} strokeDasharray="3 3" />
-      <polygon points={actual} fill="rgba(184,203,247,.85)" stroke="#8fa3e8" strokeWidth={1.2} />
+      <polygon points={target} fill="none" style={{ stroke: 'var(--radar-target)' }} strokeWidth={1} strokeDasharray="3 3" />
+      <polygon points={actual} style={{ fill: 'var(--radar-fill)', stroke: 'var(--radar-stroke)' }} strokeWidth={1.2} />
       {kpis.map((k, i) => {
         const [x, y] = pt(i, k.value);
         const below = k.value < k.target;
-        return <circle key={i} cx={x} cy={y} r={2.6} fill={below ? '#d4562f' : '#151617'} />;
+        return <circle key={i} cx={x} cy={y} r={2.6} style={{ fill: below ? 'var(--ember)' : 'var(--ink)' }} />;
       })}
       {kpis.map((k, i) => {
         const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -170,10 +176,10 @@ function Radar({ size = 210 }: { size?: number }) {
         const below = k.value < k.target;
         return (
           <g key={k.label}>
-            <text x={lx} y={ly} textAnchor={anchor} fontSize="11.5" fill="#5b626b" fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
+            <text x={lx} y={ly} textAnchor={anchor} fontSize="11.5" style={{ fill: 'var(--muted)' }} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
               {k.label}
             </text>
-            <text x={lx} y={ly + 13} textAnchor={anchor} fontSize="12.5" fontWeight="500" fill={below ? '#b8431f' : '#151617'} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
+            <text x={lx} y={ly + 13} textAnchor={anchor} fontSize="12.5" fontWeight="500" style={{ fill: below ? 'var(--warn-ink)' : 'var(--ink)' }} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
               {k.value}%
             </text>
           </g>
@@ -221,11 +227,23 @@ function Dashboard({
   onOffer,
   onPay,
   go,
+  occupant,
+  onFinish,
+  onVisit,
+  openVisit,
+  offerSent,
+  paySent,
 }: {
   appts: Appt[];
   nextUp?: Appt;
   arrived: boolean;
   onCheckIn: () => void;
+  occupant?: Appt;
+  onFinish: (a: Appt) => void;
+  onVisit: (a: Appt, el: HTMLElement) => void;
+  openVisit?: string;
+  offerSent: boolean;
+  paySent: boolean;
   go: (screen: string) => void;
   filter: string;
   setFilter: (f: string) => void;
@@ -257,6 +275,30 @@ function Dashboard({
   const left = (h: number) => pct(h - DAY_START) + '%';
   const width = (d: number) => pct(d) + '%';
   const nowPct = pct(11 + 40 / 60 - DAY_START);
+
+  // the timeline scrolls sideways on narrow screens: fade the edge that has more to show
+  const tlRef = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState({ l: false, r: false });
+  useEffect(() => {
+    const el = tlRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setFade((f) => {
+        const next = { l: el.scrollLeft > 2, r: max - el.scrollLeft > 2 };
+        return next.l === f.l && next.r === f.r ? f : next;
+      });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, []);
+  const blocked = arrived && !!occupant;
 
   const prod = finance.productionToday;
   const plan = finance.plan;
@@ -332,7 +374,9 @@ function Dashboard({
                     {nextUp.detail} &middot; Ch{nextUp.chair} &middot; {arrived ? 'in lobby' : 'not checked in yet'}
                   </p>
                   <p className="dim">
-                    {arrived
+                    {blocked
+                      ? `Chair ${nextUp.chair} busy: ${occupant!.name} is still in`
+                      : arrived
                       ? NOW > nextUp.start
                         ? `Waiting ${Math.round((NOW - nextUp.start) * 60)} min`
                         : 'Checked in early'
@@ -342,15 +386,31 @@ function Dashboard({
                     &middot; Dr. {doctorOf(nextUp.chair)}
                   </p>
                 </div>
-                <button
-                  className="btn-seat"
-                  onClick={seatAct.run}
-                  aria-busy={seatAct.busy || undefined}
-                  aria-label={arrived ? `Seat ${nextUp.name} in chair ${nextUp.chair}` : `Check in ${nextUp.name}`}
-                >
-                  {arrived ? 'Seat' : 'Check in'}{' '}
-                  <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : arrived ? <I.arrowR size={13} /> : <I.check size={13} />}</span>
-                </button>
+                <div className="hero-acts">
+                  <button
+                    className="btn-seat"
+                    onClick={seatAct.run}
+                    disabled={blocked}
+                    aria-busy={seatAct.busy || undefined}
+                    aria-label={
+                      blocked
+                        ? `Chair ${nextUp.chair} is busy, ${nextUp.name} cannot be seated yet`
+                        : arrived
+                          ? `Seat ${nextUp.name} in chair ${nextUp.chair}`
+                          : `Check in ${nextUp.name}`
+                    }
+                  >
+                    {blocked ? `Chair ${nextUp.chair} busy` : arrived ? 'Seat' : 'Check in'}{' '}
+                    {blocked ? null : (
+                      <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : arrived ? <I.arrowR size={13} /> : <I.check size={13} />}</span>
+                    )}
+                  </button>
+                  {blocked ? (
+                    <button className="btn-text" onClick={() => onFinish(occupant!)}>
+                      Finish {occupant!.name.split(' ')[0]}&rsquo;s visit
+                    </button>
+                  ) : null}
+                </div>
               </>
             ) : (
               <div>
@@ -361,7 +421,7 @@ function Dashboard({
             )}
           </div>
 
-          <div className="tl-scroll">
+          <div ref={tlRef} className={'tl-scroll' + (fade.l ? ' fade-l' : '') + (fade.r ? ' fade-r' : '')}>
           <div className="tl">
             <div className="tl-head">
               {Array.from({ length: DAY_HOURS + 1 }).map((_, i) => (
@@ -390,7 +450,14 @@ function Dashboard({
                     {appts
                       .filter((a) => a.chair === ch && visible(a))
                       .map((a) => (
-                        <Chip key={a.id} a={a} next={a.id === nextUp?.id} style={{ left: left(DAY_START + a.start), width: width(a.dur) }} />
+                        <Chip
+                          key={a.id}
+                          a={a}
+                          next={a.id === nextUp?.id}
+                          open={a.id === openVisit}
+                          onClick={(e) => onVisit(a, e.currentTarget)}
+                          style={{ left: left(DAY_START + a.start), width: width(a.dur) }}
+                        />
                       ))}
                     {openSlots
                       .filter((s) => s.chair === ch)
@@ -415,16 +482,16 @@ function Dashboard({
                       ))}
                     {ch === offer.chair ? (
                       <button
-                        className="chip offer"
+                        className={'chip offer' + (offerSent ? ' sent' : '')}
                         style={{ left: left(DAY_START + offer.start), width: width(offer.dur) }}
                         onClick={onOffer}
-                        title={`${offer.label} to ${offer.sub}`}
-                        aria-label={`${offer.label} to the waitlist, ${offer.sub}`}
+                        title={offerSent ? 'Offer sent, waiting for replies' : `${offer.label} to ${offer.sub}`}
+                        aria-label={offerSent ? '16:30 offer sent to the waitlist, waiting for replies' : `${offer.label} to the waitlist, ${offer.sub}`}
                       >
-                        <I.sparkle />
+                        {offerSent ? <I.check /> : <I.sparkle />}
                         <span className="txt">
-                          <span className="nm">{offer.label}</span>
-                          <span className="dt">{offer.sub}</span>
+                          <span className="nm">{offerSent ? 'Offer sent' : offer.label}</span>
+                          <span className="dt">{offerSent ? 'waiting for replies' : offer.sub}</span>
                         </span>
                         <span className="go">
                           <I.arrowR size={12} />
@@ -507,15 +574,24 @@ function Dashboard({
           </div>
           <div className="radar">
             <Radar size={178} />
-            <ul className="sr-only">
+            <ul className="kpi-list">
               {kpis.map((k) => (
-                <li key={k.label}>
-                  {k.label}: {k.value}%, target {k.target}%
+                <li key={k.label} className={k.value < k.target ? 'low' : undefined}>
+                  <span className="kl">{k.label}</span>
+                  <span className="kv">
+                    {k.value}%<small> of {k.target}%</small>
+                  </span>
+                  <span className="kb" aria-hidden="true">
+                    <i style={{ width: `${k.value}%` }} />
+                    <b style={{ left: `${k.target}%` }} />
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="radar-note">3 of 5 below target &middot; dashed line = target</div>
+          <div className="radar-note">
+            {kpis.filter((k) => k.value < k.target).length} of {kpis.length} below target &middot; dashed line = target
+          </div>
           <button className="recall-btn" onClick={() => go('pulse')}>
             <span>Recall {recalls.length} patients</span>
             <span className="go">
@@ -539,12 +615,14 @@ function Dashboard({
             </div>
           </div>
           <div className="head-right">
-            <button className="paybtn" onClick={payAct.run} aria-busy={payAct.busy || undefined}>
-              <I.sparkle />
-              Send payment links to {finance.outstandingPatients} overdue
-              <span className="go" aria-hidden="true">
-                {payAct.busy ? <span className="spinner" /> : <I.arrowR size={12} />}
-              </span>
+            <button className="paybtn" onClick={payAct.run} aria-busy={payAct.busy || undefined} disabled={paySent}>
+              {paySent ? <I.check /> : <I.sparkle />}
+              {paySent ? `Payment links sent to ${finance.outstandingPatients}` : `Send payment links to ${finance.outstandingPatients} overdue`}
+              {paySent ? null : (
+                <span className="go" aria-hidden="true">
+                  {payAct.busy ? <span className="spinner" /> : <I.arrowR size={12} />}
+                </span>
+              )}
             </button>
             <button className="iconbtn on-card" aria-label="Filter the financial snapshot">
               <I.filter />
@@ -638,7 +716,7 @@ function PatientsScreen({ initialQuery = '' }: { initialQuery?: string }) {
       <div className="row-2" style={{ gridTemplateColumns: picked ? '1.4fr 1fr' : '1fr' }}>
         <div className="card card-pad">
           <div className="tablewrap">
-          <table className="table stack">
+          <table className="table stacked">
             <thead>
               <tr>
                 <th>Patient</th>
@@ -879,7 +957,7 @@ function FinanceScreen() {
       </div>
       <div className="card card-pad" style={{ marginTop: 14 }}>
         <div className="tablewrap">
-        <table className="table stack">
+        <table className="table stacked">
           <thead>
             <tr>
               <th>Patient</th>
@@ -1012,6 +1090,230 @@ function PulseScreen({ onAsk }: { onAsk: (q: string) => void }) {
   );
 }
 
+/* ---------------- display settings: theme and density ---------------- */
+type Theme = 'light' | 'dark' | 'system';
+type Density = 'comfortable' | 'compact';
+const store = {
+  get(k: string) {
+    try {
+      return window.localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      window.localStorage.setItem(k, v);
+    } catch {
+      /* private mode: the choice lasts for this visit only */
+    }
+  },
+};
+
+function DisplayMenu({
+  theme,
+  setTheme,
+  density,
+  setDensity,
+}: {
+  theme: Theme;
+  setTheme: (t: Theme) => void;
+  density: Density;
+  setDensity: (d: Density) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        btn.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div className="dwrap" ref={wrap}>
+      <button
+        ref={btn}
+        className={'iconbtn' + (open ? ' on' : '')}
+        aria-label="Display settings"
+        aria-expanded={open}
+        aria-controls="display-menu"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <I.sliders />
+      </button>
+      {open ? (
+        <div className="dmenu" id="display-menu" role="group" aria-label="Display settings">
+          <div className="dlabel" id="dl-theme">
+            Theme
+          </div>
+          <div className="seg small" role="group" aria-labelledby="dl-theme">
+            {(['light', 'dark', 'system'] as const).map((t) => (
+              <button key={t} className={theme === t ? 'on' : ''} aria-pressed={theme === t} onClick={() => setTheme(t)}>
+                {t === 'system' ? 'Auto' : t[0].toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="dlabel" id="dl-density">
+            Density
+          </div>
+          <div className="seg small" role="group" aria-labelledby="dl-density">
+            {(['comfortable', 'compact'] as const).map((d) => (
+              <button key={d} className={density === d ? 'on' : ''} aria-pressed={density === d} onClick={() => setDensity(d)}>
+                {d[0].toUpperCase() + d.slice(1)}
+              </button>
+            ))}
+          </div>
+          <p className="dnote">Saved on this device.</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------- visit card: opens from a chip on the timeline ---------------- */
+type VisitActs = {
+  arrived: boolean;
+  reminded: boolean;
+  occupant?: Appt;
+  onCheckIn: () => void;
+  onSeat: () => void;
+  onFinish: () => void;
+  onNoShow: () => void;
+  onRemind: () => void;
+  onPatient: () => void;
+  onInvoice: () => void;
+  onWaitlist: () => void;
+  onFinishOccupant: () => void;
+  onClose: () => void;
+};
+
+function VisitSheet({ a, acts }: { a: Appt; acts: VisitActs }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const p = patients.find((x) => x.name === a.name);
+  const waiting = a.state === 'expected' || a.state === 'unconfirmed';
+  const label =
+    a.state === 'inclinic'
+      ? ['In the chair', 'peri']
+      : a.state === 'finished'
+        ? ['Finished', 'ok']
+        : a.state === 'noshow'
+          ? ['No-show', 'warn']
+          : acts.arrived
+            ? ['In the lobby', 'wait']
+            : a.state === 'unconfirmed'
+              ? [acts.reminded ? 'Reminder sent' : 'Not confirmed', 'warn']
+              : ['Expected', 'grey'];
+  // focus the first action on open, and again when an action removes the button that had focus
+  useEffect(() => {
+    if (ref.current && !ref.current.contains(document.activeElement)) {
+      ref.current.querySelector<HTMLElement>('.vs-acts button:not([disabled])')?.focus();
+    }
+  }, [a.id, a.state, acts.arrived, acts.reminded]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') acts.onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+  return (
+    <div className="vsheet" role="dialog" aria-labelledby="vs-name" ref={ref}>
+      <button className="vs-close" onClick={acts.onClose} aria-label="Close the visit card">
+        <I.x />
+      </button>
+      <div className="vs-k">
+        {hhmm(a.start)} to {hhmm(a.start + a.dur)} &middot; Chair {a.chair} &middot; Dr. {doctorOf(a.chair)}
+      </div>
+      <h3 id="vs-name">{a.name}</h3>
+      <div className="vs-sub">
+        {a.state === 'noshow' && p ? p.treatment : a.detail}
+        <span className={'status ' + label[1]}>{label[0]}</span>
+      </div>
+      {a.late ? <p className="vs-note">Started {a.late} minutes late.</p> : null}
+      {p ? (
+        <dl className="vs-facts">
+          <div>
+            <dt>Phone</dt>
+            <dd>{p.phone}</dd>
+          </div>
+          <div>
+            <dt>Balance</dt>
+            <dd className={p.balance ? 'owe' : undefined}>{p.balance ? money(p.balance) : 'Paid up'}</dd>
+          </div>
+          <div>
+            <dt>Last visit</dt>
+            <dd>{p.last}</dd>
+          </div>
+        </dl>
+      ) : null}
+      {waiting && acts.arrived && acts.occupant ? (
+        <p className="vs-note">
+          Chair {a.chair} is busy: {acts.occupant.name} is still in.{' '}
+          <button className="btn-text" onClick={acts.onFinishOccupant}>
+            Finish that visit
+          </button>
+        </p>
+      ) : null}
+      <div className="vs-acts">
+        {waiting && !acts.arrived ? (
+          <button className="btn-solid" onClick={acts.onCheckIn}>
+            <I.check /> Check in
+          </button>
+        ) : null}
+        {waiting && acts.arrived ? (
+          <button className="btn-solid" onClick={acts.onSeat} disabled={!!acts.occupant}>
+            <I.arrowR size={13} /> {acts.occupant ? `Chair ${a.chair} busy` : `Seat in chair ${a.chair}`}
+          </button>
+        ) : null}
+        {a.state === 'inclinic' ? (
+          <button className="btn-solid" onClick={acts.onFinish}>
+            <I.check /> Finish visit
+          </button>
+        ) : null}
+        {a.state === 'finished' ? (
+          <button className="btn-solid" onClick={acts.onInvoice}>
+            <I.doc /> Open invoices
+          </button>
+        ) : null}
+        {a.state === 'noshow' ? (
+          <button className="btn-solid" onClick={acts.onWaitlist}>
+            <I.sparkle /> Offer the slot
+          </button>
+        ) : null}
+        {a.state === 'unconfirmed' && !acts.arrived && !acts.reminded ? (
+          <button className="ghost" onClick={acts.onRemind}>
+            <I.bell /> Send reminder
+          </button>
+        ) : null}
+        {waiting && !acts.arrived && a.start < NOW ? (
+          <button className="ghost" onClick={acts.onNoShow}>
+            Mark no-show
+          </button>
+        ) : null}
+        <button className="ghost" onClick={acts.onPatient}>
+          <I.user /> Patient record
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Lumi: answers worked out from today's data ---------------- */
+type Lumi = { lines: React.ReactNode[]; acts: { label: string; run: () => void }[]; help?: boolean };
+
 /* ---------------- app ---------------- */
 const SCREENS = [
   { id: 'dashboard', label: 'Dashboard', icon: <I.grid /> },
@@ -1021,25 +1323,64 @@ const SCREENS = [
   { id: 'pulse', label: 'Pulse', icon: <I.pulse /> },
 ];
 
+const SUGGESTED = ["Who's next?", 'Any free slots?', "Who hasn't confirmed?", "What's overdue?"];
+const first = (name: string) => name.split(' ')[0];
+const joinNames = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   const [screen, setScreen] = useState(params.get('s') || 'dashboard');
   const [filter, setFilter] = useState('All');
   const [range, setRange] = useState<'Today' | 'Week' | 'Month'>('Today');
   const [toast, setToast] = useState('');
-  const [voice, setVoice] = useState<'closed' | 'listening' | 'answer'>(params.get('voice') ? 'answer' : 'closed');
+  const [voice, setVoice] = useState<'closed' | 'idle' | 'listening' | 'answer'>(params.get('voice') ? 'answer' : 'closed');
   const [question, setQuestion] = useState(params.get('q') || '');
+  const [draft, setDraft] = useState('');
   const [overrides, setOverrides] = useState<Record<string, ApptState>>({});
   const [arrivedIds, setArrivedIds] = useState<string[]>(['a6']);
+  const [remindedIds, setRemindedIds] = useState<string[]>([]);
+  const [paySent, setPaySent] = useState(false);
+  const [offerSent, setOfferSent] = useState(false);
+  const [visitId, setVisitId] = useState<string | null>(params.get('visit'));
   const [undo, setUndo] = useState<null | { run: () => void; for: string }>(null);
   const [patientQuery, setPatientQuery] = useState('');
+  const [theme, setThemeState] = useState<Theme>(() => (params.get('theme') as Theme) || (store.get('bd-theme') as Theme) || 'light');
+  const [density, setDensityState] = useState<Density>(
+    () => (params.get('density') as Density) || (store.get('bd-density') as Density) || 'comfortable',
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const micRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const askRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const visitFrom = useRef<HTMLElement | null>(null);
+  const delay = useRef(2200);
   const firstRender = useRef(true);
   const panelOpen = voice !== 'closed';
+
+  const setTheme = (t: Theme) => {
+    setThemeState(t);
+    store.set('bd-theme', t);
+  };
+  const setDensity = (d: Density) => {
+    setDensityState(d);
+    store.set('bd-density', d);
+  };
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && mq.matches);
+      if (dark) document.documentElement.dataset.theme = 'dark';
+      else delete document.documentElement.dataset.theme;
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+  useEffect(() => {
+    if (density === 'compact') document.documentElement.dataset.density = 'compact';
+    else delete document.documentElement.dataset.density;
+  }, [density]);
 
   useEffect(() => {
     const label = SCREENS.find((s) => s.id === screen)?.label ?? 'Dashboard';
@@ -1048,11 +1389,24 @@ export default function App() {
       firstRender.current = false;
       return;
     }
+    setVisitId(null);
     mainRef.current?.focus();
   }, [screen]);
 
+  const ask = (q: string, typed = false) => {
+    setQuestion(q);
+    delay.current = typed ? 450 : 2200;
+    setVoice('listening');
+  };
+  const openPanel = () => {
+    setQuestion('');
+    setVoice('idle');
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         searchRef.current?.focus();
@@ -1060,17 +1414,23 @@ export default function App() {
       if (e.key === 'Escape' && document.activeElement === searchRef.current) {
         searchRef.current?.blur();
       }
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setQuestion('');
+        setVoice('idle');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => {
-    if (panelOpen) closeRef.current?.focus();
+    if (panelOpen) askRef.current?.focus();
   }, [panelOpen]);
 
   const closePanel = () => {
     setVoice('closed');
+    setDraft('');
     micRef.current?.focus();
   };
 
@@ -1081,16 +1441,16 @@ export default function App() {
       return;
     }
     if (e.key !== 'Tab' || !panelRef.current) return;
-    const items = panelRef.current.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]:not([tabindex="-1"])');
+    const items = panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])');
     if (!items.length) return;
-    const first = items[0];
+    const firstEl = items[0];
     const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && document.activeElement === firstEl) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault();
-      first.focus();
+      firstEl.focus();
     }
   };
 
@@ -1105,14 +1465,9 @@ export default function App() {
 
   useEffect(() => {
     if (voice !== 'listening') return;
-    const t = setTimeout(() => setVoice('answer'), 2200);
+    const t = setTimeout(() => setVoice('answer'), delay.current);
     return () => clearTimeout(t);
-  }, [voice]);
-
-  const ask = (q: string) => {
-    setQuestion(q);
-    setVoice('listening');
-  };
+  }, [voice, question]);
 
   const dayAppts = useMemo(() => appts.map((a) => (overrides[a.id] ? { ...a, state: overrides[a.id] } : a)), [overrides]);
   // the hero card shows the earliest visit that has not started: seat it, and the next one moves up
@@ -1120,10 +1475,233 @@ export default function App() {
     .filter((a) => a.state === 'expected' || a.state === 'unconfirmed')
     .sort((x, y) => x.start - y.start)[0];
   const nextArrived = !!nextUp && arrivedIds.includes(nextUp.id);
+  const occupantOf = (chair: number, except?: string) => dayAppts.find((a) => a.chair === chair && a.state === 'inclinic' && a.id !== except);
+  const nextOccupant = nextUp ? occupantOf(nextUp.chair, nextUp.id) : undefined;
+
   const notify = (text: string, revert?: () => void) => {
     setToast(text);
     setUndo(revert ? { run: revert, for: text } : null);
   };
+  const changeState = (a: Appt, st: ApptState, msg: string) => {
+    const prev = overrides[a.id];
+    setOverrides((o) => ({ ...o, [a.id]: st }));
+    notify(msg, () =>
+      setOverrides((o) => {
+        const rest = { ...o };
+        if (prev) rest[a.id] = prev;
+        else delete rest[a.id];
+        return rest;
+      }),
+    );
+  };
+  const checkIn = (a: Appt) => {
+    setArrivedIds((xs) => [...xs, a.id]);
+    notify(`${a.name} checked in`, () => setArrivedIds((xs) => xs.filter((x) => x !== a.id)));
+  };
+  const seat = (a: Appt) => {
+    const occ = occupantOf(a.chair, a.id);
+    if (occ) {
+      notify(`Chair ${a.chair} is busy: ${occ.name} is still in`);
+      return;
+    }
+    changeState(a, 'inclinic', `${a.name} seated in chair ${a.chair} · Dr. ${doctorOf(a.chair)} notified`);
+  };
+  const finish = (a: Appt) => changeState(a, 'finished', `${a.name}'s visit finished · chair ${a.chair} is free`);
+  const noShow = (a: Appt) => changeState(a, 'noshow', `${a.name} marked as a no-show`);
+  const remind = (ids: string[]) => {
+    const names = dayAppts.filter((a) => ids.includes(a.id)).map((a) => a.name);
+    setRemindedIds((xs) => [...xs, ...ids]);
+    notify(`Reminder sent to ${joinNames(names)}`, () => setRemindedIds((xs) => xs.filter((x) => !ids.includes(x))));
+  };
+  const sendPay = () => {
+    setPaySent(true);
+    notify('Payment links sent to 2 overdue invoices', () => setPaySent(false));
+  };
+  const fits = waitlist.filter((w) => !/morning/i.test(w.note));
+  const sendOffer = () => {
+    setOfferSent(true);
+    notify(`16:30 offer sent to ${joinNames(fits.map((w) => first(w.name)))}`, () => setOfferSent(false));
+  };
+
+  const openVisit = (a: Appt, el: HTMLElement) => {
+    if (visitId === a.id) {
+      setVisitId(null);
+      return;
+    }
+    visitFrom.current = el;
+    setVisitId(a.id);
+  };
+  const closeVisit = () => {
+    setVisitId(null);
+    visitFrom.current?.focus();
+  };
+  const visit = dayAppts.find((a) => a.id === visitId);
+
+  /* the facts the voice bar and Lumi work from */
+  const late = dayAppts.filter((a) => a.late && a.state === 'inclinic');
+  const unconfirmed = dayAppts.filter((a) => a.state === 'unconfirmed' && !arrivedIds.includes(a.id));
+  const toRemind = unconfirmed.filter((a) => !remindedIds.includes(a.id));
+  const overdue = invoices.filter((i) => i.status === 'Overdue');
+  const upcomingSlots = openSlots.filter((s) => s.start > NOW).sort((x, y) => x.start - y.start);
+  const nextSlot = upcomingSlots[0];
+  const suggestions = [toRemind.length > 0, !paySent && overdue.length > 0, !offerSent].filter(Boolean).length;
+
+  const lumi = (raw: string): Lumi => {
+    const q = raw.toLowerCase();
+    const lines: React.ReactNode[] = [];
+    const acts: Lumi['acts'] = [];
+    const add = (label: string, run: () => void) => {
+      if (!acts.some((x) => x.label === label)) acts.push({ label, run });
+    };
+    const chairQ = q.match(/chair\s*([1-4])/);
+    const all = /attention|summary|focus|suggest|today|what should|what now/.test(q);
+    const want = {
+      next: /next|who('?s| is) (up|coming)|lobby|waiting room/.test(q),
+      late: all || /late|behind|delay|running/.test(q),
+      slots: !chairQ && /free|open|slot|gap|empty|room for/.test(q),
+      unconfirmed: all || /confirm|remind/.test(q),
+      money: all || /overdue|invoice|pay|money|owe|balance|debt/.test(q),
+      offer: all || /offer|waitlist|wait list/.test(q),
+    };
+    if (want.next) {
+      if (nextUp) {
+        lines.push(
+          <>
+            <b>{nextUp.name}</b> is next at <b>{hhmm(nextUp.start)}</b> in chair {nextUp.chair} with Dr. {doctorOf(nextUp.chair)},{' '}
+            {nextArrived ? 'already in the lobby' : 'not checked in yet'}.
+            {nextArrived && nextOccupant ? ` Chair ${nextUp.chair} is still busy with ${nextOccupant.name}.` : ''}
+          </>,
+        );
+        if (!nextArrived) add(`Check in ${first(nextUp.name)}`, () => checkIn(nextUp));
+        else if (!nextOccupant) add(`Seat ${first(nextUp.name)}`, () => seat(nextUp));
+        else add(`Finish ${first(nextOccupant.name)}'s visit`, () => finish(nextOccupant));
+      } else lines.push(<>Every patient today is seated or finished.</>);
+    }
+    if (chairQ) {
+      const n = Number(chairQ[1]);
+      const occ = occupantOf(n);
+      const coming = dayAppts.filter((a) => a.chair === n && a.start > NOW && (a.state === 'expected' || a.state === 'unconfirmed'))[0];
+      const gap = upcomingSlots.find((s) => s.chair === n);
+      lines.push(
+        <>
+          {occ ? (
+            <>
+              Chair {n} is busy: <b>{occ.name}</b> is in for {occ.detail.toLowerCase()}.
+            </>
+          ) : (
+            <>Chair {n} is free right now.</>
+          )}
+          {coming ? ` Next booked: ${coming.name} at ${hhmm(coming.start)}.` : ''}
+          {gap ? (
+            <>
+              {' '}
+              It has a {gap.label} opening at <b>{hhmm(gap.start)}</b>.
+            </>
+          ) : null}
+        </>,
+      );
+      if (occ) add(`Finish ${first(occ.name)}'s visit`, () => finish(occ));
+    }
+    if (want.late) {
+      if (late.length)
+        lines.push(
+          <>
+            {late.map((a, i) => (
+              <span key={a.id}>
+                {i ? ' ' : ''}
+                <b>{a.name}</b> started {a.late} minutes late in chair {a.chair}.
+              </span>
+            ))}
+          </>,
+        );
+      else if (!all) lines.push(<>Nobody is running late right now.</>);
+    }
+    if (want.unconfirmed) {
+      if (!unconfirmed.length) {
+        if (!all) lines.push(<>Every visit left today is confirmed.</>);
+      } else {
+        lines.push(
+          <>
+            {unconfirmed.length === 1 ? 'One visit is' : `${unconfirmed.length} visits are`} not confirmed:{' '}
+            {joinNames(unconfirmed.map((a) => `${a.name} at ${hhmm(a.start)}`))}.
+            {toRemind.length < unconfirmed.length ? ' Reminders already went out to some of them.' : ''}
+          </>,
+        );
+        if (toRemind.length)
+          add(toRemind.length === 1 ? `Remind ${first(toRemind[0].name)}` : `Remind ${toRemind.length} patients`, () =>
+            remind(toRemind.map((a) => a.id)),
+          );
+      }
+    }
+    if (want.money) {
+      lines.push(
+        <>
+          {overdue.length === 2 ? 'Two' : overdue.length} invoices are overdue:{' '}
+          {joinNames(overdue.map((i) => `${money(i.amount)} from ${i.patient}`))}.{paySent ? ' Payment links already went out.' : ''}
+        </>,
+      );
+      if (!paySent) add('Send payment links', sendPay);
+    }
+    if (want.slots) {
+      lines.push(
+        upcomingSlots.length ? (
+          <>
+            Open slots left today: {joinNames(upcomingSlots.map((s) => `${hhmm(s.start)} in chair ${s.chair} (${s.label})`))}.
+          </>
+        ) : (
+          <>There are no open slots left today.</>
+        ),
+      );
+    }
+    if (want.offer || want.slots) {
+      lines.push(
+        offerSent ? (
+          <>The 16:30 offer in chair 3 went to {joinNames(fits.map((w) => w.name))}. Replies will show on the timeline.</>
+        ) : (
+          <>
+            The free <b>16:30</b> in chair 3 suits <b>{joinNames(fits.map((w) => w.name))}</b> from the waitlist.{' '}
+            {waitlist.filter((w) => !fits.includes(w)).map((w) => `${w.name} only takes mornings.`)} Nothing is sent yet.
+          </>
+        ),
+      );
+      if (!offerSent) add(`Send the 16:30 offer to ${fits.length}`, sendOffer);
+    }
+    if (!lines.length) {
+      if (all) lines.push(<>Nothing needs you right now. Every visit is on time and confirmed, and payment links are out.</>);
+      else
+        return {
+          lines: [<>I can tell you who is next, who is running late, which chairs and slots are free, who hasn&rsquo;t confirmed, and what is overdue.</>],
+          acts: [],
+          help: true,
+        };
+    }
+    return { lines, acts: acts.slice(0, 3) };
+  };
+  const answer = voice === 'answer' ? lumi(question || 'What needs my attention?') : null;
+
+  const visitActs: VisitActs | null = visit
+    ? {
+        arrived: arrivedIds.includes(visit.id),
+        reminded: remindedIds.includes(visit.id),
+        occupant: occupantOf(visit.chair, visit.id),
+        onCheckIn: () => checkIn(visit),
+        onSeat: () => seat(visit),
+        onFinish: () => finish(visit),
+        onNoShow: () => noShow(visit),
+        onRemind: () => remind([visit.id]),
+        onPatient: () => {
+          setPatientQuery(visit.name);
+          setScreen('patients');
+        },
+        onInvoice: () => setScreen('finance'),
+        onWaitlist: () => setScreen('pulse'),
+        onFinishOccupant: () => {
+          const occ = occupantOf(visit.chair, visit.id);
+          if (occ) finish(occ);
+        },
+        onClose: closeVisit,
+      }
+    : null;
 
   return (
     <>
@@ -1172,11 +1750,13 @@ export default function App() {
           </button>
           <button
             className="iconbtn"
-            aria-label="Reminders"
-            onClick={() => setToast('2 reminders went out to unconfirmed patients')}
+            aria-label={toRemind.length ? `Send reminders to ${toRemind.length} unconfirmed patients` : 'Reminders sent'}
+            onClick={() => (toRemind.length ? remind(toRemind.map((a) => a.id)) : notify('Every unconfirmed patient already has a reminder'))}
           >
             <I.bell />
+            {toRemind.length ? <span className="dotbadge" aria-hidden="true" /> : null}
           </button>
+          <DisplayMenu theme={theme} setTheme={setTheme} density={density} setDensity={setDensity} />
           <div className="avatar" role="img" aria-label="Signed in as Emma H.">
             EH
           </div>
@@ -1226,105 +1806,117 @@ export default function App() {
           appts={dayAppts}
           nextUp={nextUp}
           arrived={nextArrived}
-          onCheckIn={() => {
-            if (!nextUp) return;
-            const id = nextUp.id;
-            setArrivedIds((xs) => [...xs, id]);
-            notify(`${nextUp.name} checked in`, () => setArrivedIds((xs) => xs.filter((x) => x !== id)));
-          }}
+          occupant={nextOccupant}
+          onCheckIn={() => nextUp && checkIn(nextUp)}
+          onSeat={() => nextUp && seat(nextUp)}
+          onFinish={finish}
+          onVisit={openVisit}
+          openVisit={visitId ?? undefined}
+          offerSent={offerSent}
+          paySent={paySent}
           filter={filter}
           setFilter={setFilter}
           range={range}
           setRange={setRange}
-          onSeat={() => {
-            if (!nextUp) return;
-            const id = nextUp.id;
-            setOverrides((o) => ({ ...o, [id]: 'inclinic' }));
-            notify(`${nextUp.name} seated in chair ${nextUp.chair} · Dr. ${doctorOf(nextUp.chair)} notified`, () =>
-              setOverrides((o) => {
-                const rest = { ...o };
-                delete rest[id];
-                return rest;
-              }),
-            );
-          }}
-          onOffer={() => {
-            setToast('Offer sent to 3 waitlisted patients for 16:30');
-            ask('Offer 16:30 to the 3 waitlisted patients');
-          }}
-          onPay={() => setToast('Payment links sent to 2 overdue invoices')}
+          onOffer={() => ask('Offer 16:30 to the waitlist', true)}
+          onPay={sendPay}
           go={setScreen}
         />
       )}
       {screen === 'patients' && <PatientsScreen initialQuery={patientQuery} />}
       {screen === 'analytics' && <AnalyticsScreen />}
       {screen === 'finance' && <FinanceScreen />}
-      {screen === 'pulse' && <PulseScreen onAsk={ask} />}
+      {screen === 'pulse' && <PulseScreen onAsk={(q) => ask(q, true)} />}
       </main>
+
+      {visit && visitActs && screen === 'dashboard' ? <VisitSheet a={visit} acts={visitActs} /> : null}
 
       {panelOpen ? (
         <div
           className="vpanel"
           role="dialog"
           aria-modal="true"
-          aria-label="Lumi voice assistant"
+          aria-label="Lumi assistant"
           ref={panelRef}
           onKeyDown={onPanelKey}
         >
-          <button className="vclose" ref={closeRef} onClick={closePanel} aria-label="Close the assistant">
+          <button className="vclose" onClick={closePanel} aria-label="Close the assistant">
             <I.x />
           </button>
           <div className="vhead">
-            <span>Lumi voice</span>
-            <span>{voice === 'listening' ? 'Listening' : 'Answer'}</span>
+            <span>Lumi</span>
+            <span>{voice === 'listening' ? (delay.current > 1000 ? 'Listening' : 'Thinking') : voice === 'answer' ? 'Answer' : 'Ask me'}</span>
           </div>
-          <div className="vq">&ldquo;{question || 'What needs my attention?'}&rdquo;</div>
+          {question ? <div className="vq">&ldquo;{question}&rdquo;</div> : null}
           {voice === 'listening' ? (
-            <div className="vb-wave" style={{ height: 26 }}>
+            <div className="vb-wave big" aria-hidden="true">
               {Array.from({ length: 26 }).map((_, i) => (
-                <i key={i} style={{ animationDelay: `${i * 0.05}s`, background: 'rgba(255,255,255,.8)' }} />
+                <i key={i} style={{ animationDelay: `${i * 0.05}s` }} />
               ))}
             </div>
-          ) : (
+          ) : voice === 'idle' ? (
             <>
-              <div className="va" aria-live="polite">
-                {question.toLowerCase().includes('offer') ? (
-                  <>
-                    Chair 2 frees at <b>12:00</b> and chair 3 at <b>12:30</b>. The 3 waitlisted patients all accept{' '}
-                    <b>16:30</b>, 60 minutes with Dr. Sydorenko. I drafted the three messages; nothing is sent yet.
-                  </>
-                ) : question.toLowerCase().includes('attention') ? (
-                  <>
-                    <b>Maksym Lysenko</b> is 15 minutes late in chair 1, and <b>Viktor Havryliuk</b> has not confirmed his 16:30.
-                    Chair 3 sits empty for 40 minutes at 15:00. Two invoices are overdue: {money(8400)} and {money(3100)}.
-                  </>
-                ) : (
-                  <>
-                    {nextUp ? (
-                      <>
-                        <b>{nextUp.name}</b> is next at <b>{hhmm(nextUp.start)}</b> in chair {nextUp.chair} with Dr. {doctorOf(nextUp.chair)}
-                        {nextArrived ? ', already in the lobby' : ', not checked in yet'}.
-                      </>
-                    ) : (
-                      <>Every patient today is seated or finished.</>
-                    )}{' '}
-                    Chair 4 has a 90-minute opening at <b>16:00</b>.
-                  </>
-                )}
-              </div>
+              <div className="va">Ask about today&rsquo;s patients, chairs and payments. I answer from the live schedule.</div>
               <div className="vchips">
-                <button className="vchip" onClick={() => setToast('Draft saved to the waitlist')}>
-                  Offer 16:30
-                </button>
-                <button className="vchip" onClick={() => setToast('Reminder sent to Viktor Havryliuk')}>
-                  Remind Viktor
-                </button>
-                <button className="vchip" onClick={() => setToast('Payment links sent to 2 overdue invoices')}>
-                  Send payment links
-                </button>
+                {SUGGESTED.map((s) => (
+                  <button key={s} className="vchip" onClick={() => ask(s, true)}>
+                    {s}
+                  </button>
+                ))}
               </div>
             </>
-          )}
+          ) : answer ? (
+            <>
+              <div className="va" aria-live="polite">
+                {answer.lines.map((l, i) => (
+                  <p key={i}>{l}</p>
+                ))}
+              </div>
+              <div className="vchips">
+                {answer.acts.map((x) => (
+                  <button
+                    key={x.label}
+                    className="vchip act"
+                    onClick={() => {
+                      x.run();
+                      setVoice('listening');
+                      delay.current = 300;
+                    }}
+                  >
+                    {x.label}
+                  </button>
+                ))}
+                {answer.help || !answer.acts.length
+                  ? SUGGESTED.filter((s) => s.toLowerCase() !== question.toLowerCase()).slice(0, 3).map((s) => (
+                      <button key={s} className="vchip" onClick={() => ask(s, true)}>
+                        {s}
+                      </button>
+                    ))
+                  : null}
+              </div>
+            </>
+          ) : null}
+          <form
+            className="vask"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = draft.trim();
+              if (!q) return;
+              ask(q, true);
+              setDraft('');
+            }}
+          >
+            <input
+              ref={askRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Type a question, like who is next"
+              aria-label="Ask Lumi a question"
+            />
+            <button type="submit" aria-label="Ask" disabled={!draft.trim()}>
+              <I.send />
+            </button>
+          </form>
         </div>
       ) : null}
 
@@ -1332,32 +1924,35 @@ export default function App() {
         <button
           className="micbtn"
           ref={micRef}
-          aria-label={panelOpen ? 'Close the assistant' : 'Ask Lumi'}
+          aria-label={panelOpen ? 'Close the assistant' : 'Ask Lumi by voice'}
           onClick={() => (panelOpen ? closePanel() : ask('Who is next, and is chair 4 free?'))}
         >
           <I.mic />
         </button>
-        <span className="vb-wave">
+        <span className="vb-wave" aria-hidden="true">
           {Array.from({ length: 14 }).map((_, i) => (
             <i key={i} style={{ animationDelay: `${i * 0.07}s` }} />
           ))}
         </span>
-        <span className="vb-txt">
-          Next open slot <b>12:00</b> &middot; chair 2, Dr. Melnyk
-        </span>
-        <span className="vb-chip">3 suggestions</span>
-        <button className="micbtn" onClick={() => ask('What needs my attention?')} title="Suggestions" aria-label="Show suggestions">
-          <I.list />
+        <button className="vb-txt" onClick={() => ask('Any free slots?', true)}>
+          {nextSlot ? (
+            <>
+              Next open slot <b>{hhmm(nextSlot.start)}</b> &middot; chair {nextSlot.chair}, Dr. {doctorOf(nextSlot.chair)}
+            </>
+          ) : (
+            <>No open slots left today</>
+          )}
         </button>
-        {panelOpen ? (
-          <button className="micbtn" onClick={closePanel} title="Close" aria-label="Close the assistant">
-            <I.x />
-          </button>
-        ) : null}
+        <button className={'vb-chip' + (suggestions ? '' : ' clear')} onClick={() => ask('What needs my attention?', true)}>
+          {suggestions ? `${suggestions} suggestion${suggestions > 1 ? 's' : ''}` : 'All clear'}
+        </button>
+        <button className="micbtn" onClick={() => (panelOpen ? closePanel() : openPanel())} title="Type to Lumi (press /)" aria-label={panelOpen ? 'Close the assistant' : 'Type a question to Lumi'}>
+          {panelOpen ? <I.x /> : <I.list />}
+        </button>
       </div>
 
       {toast ? (
-        <div className="toast" role="status" aria-live="polite">
+        <div className={'toast' + ((visit && screen === 'dashboard') || panelOpen ? ' top' : '')} role="status" aria-live="polite">
           {toast}
           {undo?.for === toast ? (
             <button

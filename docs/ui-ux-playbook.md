@@ -256,7 +256,7 @@ Breakpoints, and what each one changes:
 | 1100-1279 | `grid3` two columns, KPI card spans both, `tiles` two columns, greeting `--fs-5xl`, next-up card becomes a horizontal strip above the timeline |
 | 900-1099 | `grid3` one column, `row-2` one column, schedule tab row wraps (the tab becomes a pill), nav scrolls horizontally |
 | 720-899 | Top bar splits into two rows, search takes the full row, tables scroll inside their card |
-| < 720 | Phone: nav is one scrolling row, header buttons go icon-only, `tiles` two columns, tables stack into labelled rows (`.table.stack`), voice bar and panel go full width minus `--sp-3`, page padding `--sp-3` |
+| < 720 | Phone: nav is one scrolling row, header buttons go icon-only, `tiles` two columns, tables stack into labelled rows (`.table.stacked`; the old `.stack` name clashed with the avatar stack and made desktop tables `inline-flex`), voice bar and panel go full width minus `--sp-3`, page padding `--sp-3` |
 | < 390 | Not supported. Nothing is designed below this; check that it degrades, do not design for it |
 
 Rules:
@@ -358,3 +358,24 @@ A UI and UX pass on the live build, viewed in a browser at 1440, 1100, 900, 768 
 
 - `tsc --noEmit` and `vite build` clean; the greps in section 9 return nothing.
 - Headless Chromium screenshots at 1440, 1100, 900, 768 and 390 for every screen: page `scrollWidth` equals the viewport at every width, and both Urbanist faces load.
+
+## Appendix: third pass, 2026-12-17
+
+Five areas, built in this CRM's own design language (no third-party shot copied).
+
+1. **Dark theme.** Every surface, fill, chart and SVG colour that was raw hex is now a token in `:root`, and `:root[data-theme='dark']` overrides them. Solid "ink" fills invert (light fill, dark text), so every `--ink`/`--on-ink` pair keeps working. Coloured fills (peri, butter, the hero) keep dark text through `--on-accent`; fills that stay dark in both themes (avatars, the late tab, the voice bar and panel) use `--on-dark`. Measured dark pairs are all 5:1 or better (muted on card 7.5, on-ink-dim on ink 5.5, wait-ink on butter 5.0). The radar draws from `--radar-*` tokens through `style`, because CSS variables do not work in SVG presentation attributes.
+2. **Display settings.** The sliders button in the top bar opens Theme (Light, Dark, Auto) and Density (Comfortable, Compact). Both are saved in `localStorage` (`bd-theme`, `bd-density`) and applied by an inline script in `index.html` before first paint, so there is no light flash. `?theme=` and `?density=` set them for screenshots.
+3. **Compact density.** `:root[data-density='compact']` tightens timeline rows (62 → 50px), chips (46 → 42px, with room for the late and Unconfirmed tabs), card padding, grid gaps, table cells and feed rows. Layout and type sizes do not change.
+4. **KPI card.** From 1279px down, where the card spans the row, the KPI list shows beside the radar: value against target with a bar and a target tick, below-target rows in the warning colour. At 1280 and up the same list stays visually hidden for screen readers. Below 720 it stacks under the radar.
+5. **Timeline visit card.** Every visit chip opens a card (`.vsheet`) with time, chair, doctor, status, phone, balance and last visit, and actions that follow the visit's state: Check in, Seat (blocked while the chair is busy, with a Finish that visit link), Finish visit, Send reminder, Mark no-show (only once the start time has passed), Open invoices, Offer the slot, Patient record. Every state change offers Undo. Escape closes it and returns focus to the chip. While it is open, toasts move to the top so they never cover it.
+6. **Busy chairs block seating.** The hero card's Seat is disabled with "Chair N busy" while another patient is in that chair, and offers "Finish {name}'s visit".
+7. **Timeline edge fade.** When the timeline scrolls sideways, the side with more to show fades out (`.tl-scroll.fade-l` / `.fade-r`, set from scroll position and a ResizeObserver).
+8. **Lumi answers from the data.** The panel has a typed input (focused on open, `/` opens it from anywhere). Questions are matched to intents (next patient, a chair, late visits, open slots, unconfirmed visits, overdue invoices, the waitlist offer, "what needs my attention") and answered from the live schedule state, with up to three action chips that really act (check in, seat, finish, remind, send payment links, send the offer). Unknown questions get a short list of what Lumi can answer. The voice bar's next open slot and suggestion count are computed and clickable.
+9. **Data fix.** The 16:30 offer said "3 waitlisted fit", but Natalia Bondar only takes mornings. It now says 2 and names who it suits.
+10. **Regression fixed.** The second pass named the phone table class `.stack`, which clashed with the avatar `.stack` (`display: inline-flex`) and squeezed the Patients and Finance tables at desktop widths. It is now `.table.stacked`.
+
+### How this pass was verified
+
+- `tsc --noEmit` and `vite build` clean.
+- Headless Chromium at 1440, 1280, 1100, 900, 768 and 390, light and dark, every screen: `scrollWidth` equals the viewport everywhere and both Urbanist faces load.
+- A scripted click-through: seat, check in, the busy-chair block, finish, seat again, the visit card's reminder, Escape and focus return, `/` to open Lumi, typed questions, an action chip, the help answer, and the display menu persisting across a reload. No page errors.

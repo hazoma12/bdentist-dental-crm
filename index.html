@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bdentist - dental clinic CRM</title>
+    <script>
+      /* apply the saved theme and density before the first paint, so a dark-theme user never sees a white flash */
+      try {
+        var t = localStorage.getItem('bd-theme');
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+        if (localStorage.getItem('bd-density') === 'compact') document.documentElement.dataset.density = 'compact';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
