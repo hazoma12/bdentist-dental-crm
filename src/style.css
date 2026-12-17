@@ -75,10 +75,6 @@
   --on-dark: #ffffff;
   --overlay-bg: rgba(21, 22, 23, .92);
   --overlay-line: transparent;
-  --radar-grid: #e4e7ea;
-  --radar-target: #848b94;
-  --radar-fill: rgba(184, 203, 247, .85);
-  --radar-stroke: #8fa3e8;
   --page-bg: linear-gradient(180deg, #94a7bd 0%, #a3b4c6 9%, #b7c4d2 20%, #ccd5de 33%, #dee3e9 48%, #eceef1 62%, #f2f3f5 78%, #f5f5f6 100%);
   --hero-bg:
     radial-gradient(120% 90% at 8% 100%, rgba(226, 186, 198, .95) 0%, rgba(226, 186, 198, 0) 55%),
@@ -178,10 +174,6 @@
   --on-ink-dim: rgba(21, 22, 23, .66);
   --overlay-bg: rgba(36, 39, 43, .97);
   --overlay-line: rgba(255, 255, 255, .08);
-  --radar-grid: #33373d;
-  --radar-target: #7c838c;
-  --radar-fill: rgba(169, 189, 242, .55);
-  --radar-stroke: #a9bdf2;
   --shadow-card: 0 1px 1px rgba(0, 0, 0, .2), 0 18px 30px -26px rgba(0, 0, 0, .7);
   --page-bg: linear-gradient(180deg, #263140 0%, #1c232c 18%, #15181c 45%, #111214 100%);
   --hero-bg:
@@ -852,10 +844,11 @@ button {
   background: repeating-linear-gradient(90deg, var(--bar-on) 0 1.6px, transparent 1.6px 5px);
 }
 .bars .fill.low { background: repeating-linear-gradient(90deg, var(--ember) 0 1.6px, transparent 1.6px 5px); }
+/* target = a reference mark: dashed, in the secondary text colour (chair bars and KPI meters) */
+.target-tick { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed var(--muted); margin-left: -0.75px; }
 
-/* radar */
-.radar { display: grid; place-items: center; margin-top: 4px; }
-.radar-note { font-size: var(--fs-2xs); color: var(--muted); margin-top: 6px; }
+/* KPI note */
+.kpi-note { font-size: var(--fs-2xs); color: var(--muted); margin-top: 6px; }
 
 .recall-btn {
   display: flex;
@@ -1163,18 +1156,64 @@ button {
 .toast-undo:hover { text-decoration: underline; }
 
 /* analytics bars and treatment mix (were inline styles with #8b929b, 2.88:1) */
-.colchart { display: flex; align-items: flex-end; gap: var(--sp-3); height: 196px; margin-top: var(--sp-4); }
-.colchart .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
-.colchart .cv, .colchart .cl { font-size: var(--fs-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
-.colchart .bar { width: 100%; max-width: 88px; border-radius: 10px; background: var(--peri); }
-.colchart .col.on .bar { background: var(--ink); }
-.colchart .col.on .cv, .colchart .col.on .cl { color: var(--ink); font-weight: 500; }
+/* column chart: bars from zero, hairline grid, labels on the current and peak only, tooltip on hover/focus */
+.vchart { margin-top: var(--sp-4); }
+.vplot { position: relative; height: 196px; margin: 22px 0 0 52px; }
+.vplot .gl { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid-line); }
+.vplot .gl span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -8px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vcols { position: absolute; inset: 0; display: flex; align-items: flex-end; }
+.vcol { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; border-radius: 6px; }
+.vcol:hover { background: var(--row-hover); }
+.vbar { position: relative; width: 24px; max-width: 70%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--peri-deep); }
+.vcol.on .vbar { background: var(--ink); }
+.vcol.plan .vbar { background: none; border: 1.5px dashed var(--peri-deep); border-bottom: 0; }
+.vv {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vcol:hover .vv, .vcol:focus-visible .vv { visibility: hidden; }
+.vchart .vcol:hover .vbar::after, .vchart .vcol:focus-visible .vbar::after {
+  content: attr(data-tip);
+  top: auto;
+  bottom: calc(100% + 6px);
+  z-index: 3;
+  padding: 4px 8px;
+  font-size: var(--fs-2xs);
+  pointer-events: none;
+}
+.vchart .vcol:first-child .vbar::after { left: 0; transform: none; }
+.vchart .vcol:last-child .vbar::after { left: auto; right: 0; transform: none; }
+.vx { display: flex; margin: var(--sp-2) 0 0 52px; }
+.vx span { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.vx span.on { color: var(--ink); font-weight: 500; }
+.vlegend { margin-left: 52px; }
+.vlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.vlegend .sw { width: 10px; height: 10px; border-radius: 2px; background: var(--peri-deep); }
+.vlegend .sw.now { background: var(--ink); }
+.vlegend .sw.plan { background: none; border: 1.5px dashed var(--peri-deep); }
+.charttable { margin-top: var(--sp-4); max-height: 260px; overflow: auto; }
+.charttable tr.on td { font-weight: 500; }
 .mix { margin-top: var(--sp-4); }
 .mix-row { margin-bottom: var(--sp-3); }
 .mix-top { display: flex; justify-content: space-between; font-size: var(--fs-xs); margin-bottom: 6px; }
 .mix-top span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
-.mix-track { height: 8px; border-radius: 4px; background: var(--grid-line); }
-.mix-fill { height: 100%; border-radius: 4px; background: var(--peri-deep); }
+.mix-track { height: 8px; background: var(--grid-line); }
+.mix-fill { height: 100%; border-radius: 0 4px 4px 0; background: var(--peri-deep); }
 .ghost.sm { height: 30px; font-size: var(--fs-xs); padding: 0 var(--sp-3); }
 .search.inline { width: 260px; }
 .table td { vertical-align: middle; }
@@ -1196,6 +1235,8 @@ button {
 .pcol { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
 .pstem { position: relative; width: 1px; background: var(--stem); border-radius: 1px; margin-bottom: 7px; }
 .pstem.on { background: var(--ink); }
+.pstem.plan { background: none; border-left: 1px dashed var(--stem); width: 0; }
+.pstem.plan .pdot { border-style: dashed; }
 .pdot {
   position: absolute;
   top: -4px;
@@ -1208,7 +1249,9 @@ button {
   border: 1.4px solid var(--peri-deep);
 }
 .pstem.on .pdot { background: var(--ink); border-color: var(--ink); }
-.ptip {
+.ptip,
+.vcol:hover .vbar::after,
+.vcol:focus-visible .vbar::after {
   position: absolute;
   top: -30px;
   left: 50%;
@@ -1401,27 +1444,18 @@ tbody tr[role="button"] { cursor: pointer; }
 .btn-solid:disabled { opacity: .5; cursor: not-allowed; }
 .btn-solid:disabled:hover { background: var(--ink); }
 
-/* KPI list: read by screen readers next to the radar; shown on screen once the card spans the row */
-.kpi-list {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* KPI meter list: one bar per KPI against its own target tick (dataviz: a meter list, not a radar) */
+.kpi-list { margin: var(--sp-4) 0 0; padding: 0; list-style: none; display: grid; gap: var(--sp-3); }
 .kpi-list li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: var(--sp-3); }
 .kpi-list .kl { font-size: var(--fs-sm); }
 .kpi-list .kv { font-size: var(--fs-sm); font-weight: 500; }
 .kpi-list .kv small { font-size: var(--fs-2xs); font-weight: 400; color: var(--muted); }
 .kpi-list li.low .kv { color: var(--warn-ink); }
-.kpi-list .kb { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--grey-chip); margin-top: 6px; }
-.kpi-list .kb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--peri-deep); }
+.kpi-list .kb { grid-column: 1 / -1; position: relative; height: 6px; background: var(--grey-chip); margin-top: 6px; }
+.kpi-list .kb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 3px 3px 0; background: var(--peri-deep); }
 .kpi-list li.low .kb i { background: var(--ember); }
-.kpi-list .kb b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+/* a small status pill beside a value, e.g. "below" next to a KPI or a chair */
+.status.sm { height: 18px; padding: 0 6px; margin-left: var(--sp-2); font-size: var(--fs-micro); letter-spacing: 0; vertical-align: middle; }
 
 /* Lumi */
 .vpanel .va p { margin: 0 0 6px; }
@@ -1442,7 +1476,7 @@ button.vb-chip:hover { background: rgba(255, 255, 255, .2); }
 .vb-chip.clear { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
 
 /* coloured fills keep dark text in both themes */
-.chip.peri, .chip.offer, .pill-peri, .recall-btn, .paybtn, .mchip.butter, .mchip.peri, .colchart .bar { color: var(--on-accent); }
+.chip.peri, .chip.offer, .pill-peri, .recall-btn, .paybtn, .mchip.butter, .mchip.peri { color: var(--on-accent); }
 .chip.offer .go, .recall-btn .go, .paybtn .go { background: var(--on-accent); color: var(--on-dark); }
 
 /* compact density: same layout, tighter rows, for front desks that want the whole day on screen */
@@ -1511,7 +1545,7 @@ h2.tab { margin: 0; font-family: inherit; }
 }
 .feed-item .gobtn { margin-left: var(--sp-2); }
 .gobtn:hover { background: var(--ink); color: var(--on-ink); }
-.screen .colchart { height: 220px; margin-top: 0; align-self: end; }
+.screen .vchart { margin-top: 0; align-self: end; }
 .grid3.even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .screen .fin { margin-top: 14px; }
 .screen .small-note + .recall-btn, .screen .feed.list + .recall-btn { margin-top: var(--sp-4); }
@@ -1526,11 +1560,8 @@ h2.tab { margin: 0; font-family: inherit; }
   .search { flex: 0 1 340px; min-width: 140px; }
   .grid3 { grid-template-columns: 1fr 1fr; }
   .grid3 > .kpi-card { grid-column: 1 / -1; }
-  /* the KPI card spans the row here, so the list sits beside the radar instead of empty space */
-  .kpi-card .radar { grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: var(--sp-6); align-items: center; }
-  .kpi-card .radar > svg { margin: var(--sp-2) 64px; }
-  .kpi-list { max-width: 460px; width: 100%; }
-  .kpi-list { position: static; width: 100%; height: auto; overflow: visible; clip: auto; white-space: normal; display: grid; gap: var(--sp-3); }
+  /* the KPI card spans the row here, so the meters run in two columns instead of stretching */
+  .kpi-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-8); }
   .greet { font-size: var(--fs-5xl); }
   .tiles { grid-template-columns: repeat(2, 1fr); }
 }
@@ -1597,15 +1628,12 @@ h2.tab { margin: 0; font-family: inherit; }
   .table.stacked td[colspan] { grid-column: 1 / -1; }
   .finbar-row { flex-wrap: wrap; }
   .finbar { flex-basis: 100%; }
-  .colchart { gap: var(--sp-2); }
   .scr-head { flex-direction: column; align-items: flex-start; }
   .vb-txt, .vb-chip { display: none; }
   .voicebar { left: var(--sp-3); right: var(--sp-3); width: auto; transform: none; justify-content: space-between; }
   .voicebar { height: 48px; }
   .chairgrid { height: auto; grid-template-columns: repeat(2, 1fr); row-gap: var(--sp-4); }
-  .kpi-card .radar { grid-template-columns: 1fr; justify-items: center; gap: var(--sp-4); }
-  .kpi-card .radar > svg { margin: var(--sp-2) 0; }
-  .kpi-list { width: 100%; }
+  .kpi-list { grid-template-columns: 1fr; }
   .vsheet { left: var(--sp-3); right: var(--sp-3); width: auto; bottom: 72px; }
   .dmenu { position: fixed; left: var(--sp-3); right: var(--sp-3); top: auto; bottom: 72px; width: auto; }
   .chaircol .bars { position: relative; left: auto; right: auto; bottom: auto; margin-top: var(--sp-2); }
@@ -1637,7 +1665,7 @@ h2.tab { margin: 0; font-family: inherit; }
   .grid3.even { grid-template-columns: 1fr 1fr; }
   .grid3.even > :nth-child(3) { grid-column: 1 / -1; }
   .nextup.pinned { position: static; }
-  .screen .colchart { height: 200px; }
+  .screen .vplot { height: 180px; }
 }
 @media (max-width: 1099px) {
   .grid3.even { grid-template-columns: 1fr; }

@@ -403,3 +403,12 @@ Each screen now opens with a short "what needs you" card. Every tile is one fact
 - **Pulse:** the feed is built from the live day and grouped into Now and Later today. The hero is the most urgent open item with its real action (seat, send links, finish, remind, send the offer, find a slot). Handled items show as done; the count is what is still open.
 - **Data fix:** Olena Hnatiuk and Iryna Kovalenko showed a balance on Patients while Finance showed their invoices paid. Their balances are now 0, so Patients and Finance agree (₴13,600 open on both).
 - **State fix:** payment links sent from Finance now live in App, so they survive leaving the screen and Pulse sees them.
+
+## Appendix: sixth pass, 2026-12-17 (charts by the dataviz rules, code review, cleanup)
+
+- **Production chart (Analytics):** bars start at zero against clean ticks (₴500K, ₴1M), 24px wide with a 4px rounded top and a square base. Only the current and the peak column carry a number; every column shows its value in a tooltip on hover or keyboard focus. The chart is one tab stop and the arrow keys move between columns. A Chart / Table switch shows the same numbers as a table.
+- **Done vs booked:** in Today and Week, the points after "now" are drawn dashed and labelled booked, with a Done / Now / Booked legend. The hero only counts what has happened ("This week so far", "Busiest hour" from finished hours). The dashboard stems follow the same rule and have no fixed floor any more, so their height is proportional.
+- **Clinical KPIs:** the radar is replaced by a meter list (one bar per KPI against its own dashed target tick). Below-target rows say "below" in a status pill, so the state never rests on colour alone.
+- **Chair utilization:** a dashed 75% target tick on each chair and a "below" pill on chairs under it.
+- **Treatment mix:** the track is now 100% of visits, so each bar shows its real share (before, the leader filled the whole track).
+- **Code:** one `productionSeries(range)` builder feeds both charts; the week data lives in one place; the dashed target tick, the small status pill, the tooltip and the legend reuse existing styles; the unused radar component and its tokens are gone.

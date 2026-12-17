@@ -132,81 +132,37 @@ function Chip({ a, style, onClick, next, open }: { a: Appt; style: React.CSSProp
   );
 }
 
-function Radar({ size = 210 }: { size?: number }) {
-  const cx = size / 2;
-  const cy = size / 2 - 2;
-  const r = size * 0.34;
-  const n = kpis.length;
-  const pt = (i: number, v: number) => {
-    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    const rr = (v / 100) * r;
-    return [cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr] as const;
-  };
-  const poly = (vals: number[]) => vals.map((v, i) => pt(i, v).join(',')).join(' ');
-  const actual = poly(kpis.map((k) => k.value));
-  const target = poly(kpis.map((k) => k.target));
-  const rings = [0.25, 0.5, 0.75, 1];
-  return (
-    <svg width={size} height={size - 6} viewBox={`0 0 ${size} ${size - 6}`} style={{ overflow: 'visible' }} aria-hidden="true" focusable="false">
-      {rings.map((g) => (
-        <polygon
-          key={g}
-          points={poly(kpis.map(() => g * 100))}
-          fill="none"
-          style={{ stroke: 'var(--radar-grid)' }}
-          strokeWidth={1}
-        />
-      ))}
-      {kpis.map((_, i) => {
-        const [x, y] = pt(i, 100);
-        return <line key={i} x1={cx} y1={cy} x2={x} y2={y} style={{ stroke: 'var(--radar-grid)' }} strokeWidth={1} />;
-      })}
-      <polygon points={target} fill="none" style={{ stroke: 'var(--radar-target)' }} strokeWidth={1} strokeDasharray="3 3" />
-      <polygon points={actual} style={{ fill: 'var(--radar-fill)', stroke: 'var(--radar-stroke)' }} strokeWidth={1.2} />
-      {kpis.map((k, i) => {
-        const [x, y] = pt(i, k.value);
-        const below = k.value < k.target;
-        return <circle key={i} cx={x} cy={y} r={2.6} style={{ fill: below ? 'var(--ember)' : 'var(--ink)' }} />;
-      })}
-      {kpis.map((k, i) => {
-        const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-        const lx = cx + Math.cos(ang) * (r + 26);
-        const ly = cy + Math.sin(ang) * (r + 20);
-        const anchor = Math.abs(Math.cos(ang)) < 0.25 ? 'middle' : Math.cos(ang) > 0 ? 'start' : 'end';
-        const below = k.value < k.target;
-        return (
-          <g key={k.label}>
-            <text x={lx} y={ly} textAnchor={anchor} fontSize="11.5" style={{ fill: 'var(--muted)' }} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
-              {k.label}
-            </text>
-            <text x={lx} y={ly + 13} textAnchor={anchor} fontSize="12.5" fontWeight="500" style={{ fill: below ? 'var(--warn-ink)' : 'var(--ink)' }} fontFamily="Urbanist, ui-sans-serif, system-ui, sans-serif">
-              {k.value}%
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
+/* production in thousands of hryvnia, one builder for the dashboard and Analytics charts.
+   `on` is now (Thursday is today in the demo); points after it are booked, not done. */
+type Range = 'Today' | 'Week' | 'Month';
+type ColDatum = { label: string; value: number; on?: boolean; plan?: boolean };
+const weekProduction = [42, 51, 47, 56, 61, 58, 64];
+const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEK_NOW = 3;
+function productionSeries(range: Range): ColDatum[] {
+  if (range === 'Today') return production.map((value, i) => ({ label: productionHours[i], value, on: i === productionNow, plan: i > productionNow }));
+  if (range === 'Week') return weekProduction.map((value, i) => ({ label: weekDays[i], value, on: i === WEEK_NOW, plan: i > WEEK_NOW }));
+  return monthProduction.map((m, i) => ({ label: m.label, value: m.value, on: i === monthProduction.length - 1 }));
 }
 
-function ProductionChart({ range }: { range: 'Today' | 'Week' | 'Month' }) {
-  const series = range === 'Today' ? production : range === 'Week' ? [42, 51, 47, 56, 61, 58, 64] : monthProduction.map((m) => m.value / 14);
-  const labels = range === 'Today' ? productionHours : range === 'Week' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : monthProduction.map((m) => m.label);
-  const max = Math.max(...series);
-  const now = range === 'Today' ? productionNow : -1;
+function ProductionChart({ range }: { range: Range }) {
+  const series = productionSeries(range);
+  const max = Math.max(...series.map((m) => m.value));
   return (
     <div
       className="prod-chart"
       role="img"
-      aria-label={`Production by ${range.toLowerCase()}: ${series.map((v, i) => `${labels[i]} ${Math.round(v)}`).join(', ')}`}
+      aria-label={`Production by ${range.toLowerCase()}, thousands of hryvnia: ${series
+        .map((m) => `${m.label} ${Math.round(m.value)}${m.plan ? ' booked' : ''}`)
+        .join(', ')}`}
     >
-      {series.map((v, i) => (
-        <div className="pcol" key={i}>
-          <div className={'pstem' + (i === now ? ' on' : '')} style={{ height: 10 + (v / max) * 74 }}>
+      {series.map((m) => (
+        <div className="pcol" key={m.label}>
+          <div className={'pstem' + (m.on ? ' on' : '') + (m.plan ? ' plan' : '')} style={{ height: Math.max(2, (m.value / max) * 84) }}>
             <span className="pdot" />
-            {i === now ? <span className="ptip">{money(Math.round(v * 1000))}</span> : null}
+            {m.on ? <span className="ptip">{money(Math.round(m.value * 1000))}</span> : null}
           </div>
-          <span className={'plab' + (i === now ? ' on' : '')}>{labels[i]}</span>
+          <span className={'plab' + (m.on ? ' on' : '')}>{m.label}</span>
         </div>
       ))}
     </div>
@@ -529,6 +485,7 @@ function Dashboard({
             {money(prod)} of {money(plan)}
             <br />
             plan for {range === 'Today' ? 'today' : range.toLowerCase()}
+            {range !== 'Month' ? <> &middot; dashed = booked</> : null}
           </div>
           <ProductionChart range={range} />
         </div>
@@ -544,6 +501,7 @@ function Dashboard({
 }
 
 /* ---------------- shared cards: the dashboard's components, used on every screen ---------------- */
+const CHAIR_TARGET = 75;
 function ChairUtilCard({ id }: { id?: string }) {
   return (
     <div className="card card-pad" id={id}>
@@ -561,16 +519,22 @@ function ChairUtilCard({ id }: { id?: string }) {
       </div>
       <div className="small-note">average occupancy target 75% &middot; +3%</div>
       <div className="chairgrid">
-        {chairs.map((c) => (
-          <div className={'chaircol' + (c.pct < 75 ? ' low' : '')} key={c.n}>
-            <div className="cn">Ch{c.n}</div>
-            <div className="cv">{c.pct}%</div>
-            <div className="cd">{c.note}</div>
-            <div className="bars">
-              <div className={'fill' + (c.pct < 75 ? ' low' : '')} style={{ width: `${c.pct}%` }} />
+        {chairs.map((c) => {
+          const low = c.pct < CHAIR_TARGET;
+          return (
+            <div className={'chaircol' + (low ? ' low' : '')} key={c.n}>
+              <div className="cn">Ch{c.n}</div>
+              <div className="cv">
+                {c.pct}%{low ? <span className="status warn sm">below</span> : null}
+              </div>
+              <div className="cd">{c.note}</div>
+              <div className="bars" aria-hidden="true">
+                <div className={'fill' + (low ? ' low' : '')} style={{ width: `${c.pct}%` }} />
+                <b className="target-tick" style={{ left: `${CHAIR_TARGET}%` }} />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -588,25 +552,30 @@ function KpiCard({ go, id }: { go: (screen: string) => void; id?: string }) {
           <I.pulse size={14} />
         </button>
       </div>
-      <div className="radar">
-        <Radar size={178} />
-        <ul className="kpi-list">
-          {kpis.map((k) => (
-            <li key={k.label} className={k.value < k.target ? 'low' : undefined}>
-              <span className="kl">{k.label}</span>
+      {/* one meter per KPI, each against its own target: easier to read than a radar, and the
+          "below" word means the state never rests on colour alone */}
+      <ul className="kpi-list">
+        {kpis.map((k) => {
+          const below = k.value < k.target;
+          return (
+            <li key={k.label} className={below ? 'low' : undefined}>
+              <span className="kl">
+                {k.label}
+                {below ? <span className="status warn sm">below</span> : null}
+              </span>
               <span className="kv">
-                {k.value}%<small> of {k.target}%</small>
+                {k.value}%<small> / {k.target}%</small>
               </span>
               <span className="kb" aria-hidden="true">
                 <i style={{ width: `${k.value}%` }} />
-                <b style={{ left: `${k.target}%` }} />
+                <b className="target-tick" style={{ left: `${k.target}%` }} />
               </span>
             </li>
-          ))}
-        </ul>
-      </div>
-      <div className="radar-note">
-        {kpis.filter((k) => k.value < k.target).length} of {kpis.length} below target &middot; dashed line = target
+          );
+        })}
+      </ul>
+      <div className="kpi-note">
+        {kpis.filter((k) => k.value < k.target).length} of {kpis.length} below target &middot; the tick on each bar is its target
       </div>
       <button className="recall-btn" onClick={() => go('pulse')}>
         <span>Recall {recalls.length} patients</span>
@@ -1310,6 +1279,111 @@ function PatientsScreen({
   );
 }
 
+/* a column chart that follows the dataviz rules: bars start at zero, thin marks with a 4px data end,
+   hairline grid with clean ticks, labels only on the current and the peak column, every value in a
+   hover/focus tooltip, booked hours in a quieter step with a legend, and a table view as its twin */
+const niceStep = (raw: number) => {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  return ([1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw) ?? 10 * p);
+};
+function ColChart({ title, axis, series, fmt, table }: { title: string; axis: string; series: ColDatum[]; fmt: (v: number) => string; table: boolean }) {
+  const max = Math.max(0, ...series.map((m) => m.value));
+  const step = max > 0 ? niceStep(max / 3) : 1;
+  const top = Math.ceil(max / step) * step;
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => +(i * step).toFixed(2));
+  const peak = series.findIndex((m) => m.value === max);
+  // one tab stop for the whole chart; arrow keys move between columns
+  const [cur, setCur] = useState(() => Math.max(0, series.findIndex((m) => m.on)));
+  const colsRef = useRef<HTMLDivElement>(null);
+  const move = (e: React.KeyboardEvent) => {
+    const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, Home: 0, End: series.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const i = Math.min(series.length - 1, Math.max(0, next));
+    setCur(i);
+    (colsRef.current?.children[i] as HTMLElement | undefined)?.focus();
+  };
+  const hasPlan = series.some((m) => m.plan);
+  // values are thousands of hryvnia
+  const tickLabel = (t: number) => (t === 0 ? '0' : t >= 1000 ? `₴${+(t / 1000).toFixed(2)}M` : `₴${t}K`);
+  if (table)
+    return (
+      <div className="tablewrap charttable">
+        <table className="table">
+          <caption className="sr-only">{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{axis}</th>
+              <th scope="col" className="num">
+                Production
+              </th>
+              {hasPlan ? <th scope="col">State</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {series.map((m) => (
+              <tr key={m.label} className={m.on ? 'on' : undefined}>
+                <td>{m.label}</td>
+                <td className="num">{fmt(m.value)}</td>
+                {hasPlan ? <td className="sub">{m.plan ? 'Booked' : m.on ? 'Now' : 'Done'}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  return (
+    <div className="vchart" role="group" aria-label={`${title}, ${series.length} values, use the arrow keys to move between them`}>
+      <div className="vplot">
+        {ticks.map((t) => (
+          <div className="gl" key={t} style={{ bottom: `${(t / top) * 100}%` }} aria-hidden="true">
+            <span>{tickLabel(t)}</span>
+          </div>
+        ))}
+        <div className="vcols" ref={colsRef} onKeyDown={move}>
+          {series.map((m, i) => {
+            const text = `${m.label} · ${fmt(m.value)}${m.plan ? ' · booked' : ''}`;
+            return (
+              <div
+                key={m.label}
+                className={'vcol' + (m.on ? ' on' : '') + (m.plan ? ' plan' : '')}
+                tabIndex={i === cur ? 0 : -1}
+                onFocus={() => setCur(i)}
+                role="img"
+                aria-label={text}
+              >
+                <div className="vbar" style={{ height: `${(m.value / top) * 100}%` }} data-tip={text}>
+                  {m.on || i === peak ? <span className="vv">{fmt(m.value)}</span> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="vx" aria-hidden="true">
+        {series.map((m) => (
+          <span key={m.label} className={m.on ? 'on' : undefined}>
+            {m.label}
+          </span>
+        ))}
+      </div>
+      {hasPlan ? (
+        <div className="finlegend vlegend" aria-hidden="true">
+          <span>
+            <i className="sw done" /> Done
+          </span>
+          <span>
+            <i className="sw now" /> Now
+          </span>
+          <span>
+            <i className="sw plan" /> Booked
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /* ---------------- analytics ---------------- */
 function AnalyticsScreen({
   go,
@@ -1323,19 +1397,16 @@ function AnalyticsScreen({
   onRecall: () => void;
 }) {
   const [range, setRange] = useState<'Today' | 'Week' | 'Month'>('Month');
+  const [asTable, setAsTable] = useState(false);
   // one chart, three ranges: hourly today, daily this week, monthly this half-year (thousands of hryvnia)
-  const series =
-    range === 'Today'
-      ? production.map((v, i) => ({ label: productionHours[i], value: v, on: i === productionNow }))
-      : range === 'Week'
-        ? [42, 51, 47, 56, 61, 58, 64].map((v, i) => ({ label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i], value: v, on: i === 3 }))
-        : monthProduction.map((m, i) => ({ label: m.label, value: m.value, on: i === monthProduction.length - 1 }));
-  const max = Math.max(...series.map((m) => m.value));
-  const min = Math.min(...series.map((m) => m.value));
-  const top = series.find((m) => m.value === max)!;
-  const fmt = (v: number) => (range === 'Today' ? v.toFixed(1) : String(Math.round(v)));
+  const series = productionSeries(range);
+  // the hero speaks only of what has happened: booked hours and days are left out
+  const done = series.filter((m) => !m.plan);
+  const max = Math.max(...done.map((m) => m.value));
+  const top = done.find((m) => m.value === max)!;
   const k = (v: number) => money(Math.round(v * 1000));
   const titles = { Today: 'Production by hour', Week: 'Production by day', Month: 'Production by month' };
+  const axis = { Today: 'Hour', Week: 'Day', Month: 'Month' };
   const low = kpis.filter((x) => x.value < x.target);
 
   // the few readings that should change what the clinic does next
@@ -1407,7 +1478,7 @@ function AnalyticsScreen({
     range === 'Today'
       ? { k: 'Today · 09:00 to 18:00', t: money(finance.productionToday), p: `${Math.round((finance.productionToday / finance.plan) * 100)}% of the ${money(finance.plan)} plan`, d: `Busiest hour ${top.label}:00 · ${k(max)}` }
       : range === 'Week'
-        ? { k: 'This week', t: k(series.reduce((s, m) => s + m.value, 0)), p: `Best day ${top.label} · ${k(max)}`, d: '7 days, all chairs' }
+        ? { k: 'This week so far', t: k(done.reduce((s, m) => s + m.value, 0)), p: `Best day ${top.label} · ${k(max)}`, d: `Mon to ${done[done.length - 1].label} done, the rest booked` }
         : { k: 'October', t: k(series[series.length - 1].value), p: '+6% vs September', d: 'Best of the last 6 months' };
   return (
     <section className="screen">
@@ -1433,6 +1504,7 @@ function AnalyticsScreen({
       <div className="card patients">
         <CardHead icon={<I.trend size={17} />} title={titles[range]} sub="Thousands of hryvnia">
           <SegFilter label="Chart range" opts={['Today', 'Week', 'Month'] as const} value={range} onChange={setRange} />
+          <SegFilter label="Chart or table" opts={['Chart', 'Table'] as const} value={asTable ? 'Table' : 'Chart'} onChange={(v) => setAsTable(v === 'Table')} />
           <button className="iconbtn on-card" aria-label="Open finance" onClick={() => go('finance')}>
             <I.arrowUR />
           </button>
@@ -1450,15 +1522,7 @@ function AnalyticsScreen({
             <p>{hero.p}</p>
             <p className="dim">{hero.d}</p>
           </Hero>
-          <div className="colchart" role="img" aria-label={`${titles[range]}: ${series.map((m) => `${m.label} ${fmt(m.value)}`).join(', ')}`}>
-            {series.map((m) => (
-              <div key={m.label} className={'col' + (m.on ? ' on' : '')} aria-hidden="true">
-                <div className="cv">{fmt(m.value)}</div>
-                <div className="bar" style={{ height: 30 + ((m.value - min) / (max - min || 1)) * 130 }} />
-                <div className="cl">{m.label}</div>
-              </div>
-            ))}
-          </div>
+          <ColChart key={range} title={titles[range]} axis={axis[range]} series={series} fmt={k} table={asTable} />
         </div>
       </div>
 
@@ -1486,7 +1550,7 @@ function AnalyticsScreen({
                   <span>{t.value}%</span>
                 </div>
                 <div className="mix-track">
-                  <div className="mix-fill" style={{ width: `${(t.value / treatmentMix[0].value) * 100}%` }} />
+                  <div className="mix-fill" style={{ width: `${t.value}%` }} />
                 </div>
               </div>
             ))}
