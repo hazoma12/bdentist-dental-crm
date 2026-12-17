@@ -219,7 +219,20 @@ function Dashboard({
   }, [appts]);
   const busyChairs = new Set(appts.filter((a) => a.state === 'inclinic').map((a) => a.chair)).size;
 
+  // the quick tabs above the card narrow the timeline to one job; tapping the same one again shows the whole day
+  const [focus, setFocus] = useState<'' | 'waitlist' | 'recalls' | 'noshow'>('');
+  const pick = (f: typeof focus) => setFocus(focus === f ? '' : f);
+  const noShows = appts.filter((a) => a.state === 'noshow');
+  const head = {
+    '': { title: 'Patients today', sub: `${appts.length} appointments \u00b7 4 chairs \u00b7 3 doctors` },
+    waitlist: { title: 'Open slots for the waitlist', sub: `${plural(waitlist.length, 'patient')} waiting \u00b7 ${plural(openSlots.length, 'open slot')} today` },
+    recalls: { title: 'Open slots for recalls', sub: `${plural(recalls.length, 'patient')} due \u00b7 ${plural(openSlots.length, 'open slot')} today` },
+    noshow: { title: 'No-shows today', sub: `${plural(noShows.length, 'patient')} missed a visit` },
+  }[focus];
+
   const visible = (a: Appt) => {
+    if (focus === 'noshow') return a.state === 'noshow';
+    if (focus) return false;
     if (filter === 'All') return true;
     if (filter === 'Expected') return a.state === 'expected' || a.state === 'unconfirmed';
     if (filter === 'In clinic') return a.state === 'inclinic';
@@ -254,6 +267,13 @@ function Dashboard({
     };
   }, []);
   const blocked = arrived && !!occupant;
+  // on a narrow screen the timeline scrolls: bring the first thing the quick tab kept into view
+  useEffect(() => {
+    const el = tlRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const first = [...el.querySelectorAll<HTMLElement>('.tl-row .chip')].sort((x, y) => x.offsetLeft - y.offsetLeft)[0];
+    el.scrollTo({ left: focus && first ? Math.max(0, first.offsetLeft - 24) : 0, behavior: 'smooth' });
+  }, [focus]);
 
   const prod = finance.productionToday;
   const plan = finance.plan;
@@ -265,16 +285,19 @@ function Dashboard({
         <div className="tab">
           Today&rsquo;s schedule <span className="badge">{appts.length}</span>
         </div>
-        <div className="pills">
-          <button className="pill" onClick={() => go('pulse')}>
-            Waitlist <span className="n">{waitlist.length}</span>
-          </button>
-          <button className="pill" onClick={() => go('pulse')}>
-            Recalls <span className="n">{recalls.length}</span>
-          </button>
-          <button className="pill" onClick={() => setFilter('Finished')}>
-            No-shows <span className="n">{appts.filter((a) => a.state === 'noshow').length}</span>
-          </button>
+        <div className="pills" role="group" aria-label="Show on the timeline">
+          {(
+            [
+              ['waitlist', 'Waitlist', waitlist.length],
+              ['recalls', 'Recalls', recalls.length],
+              ['noshow', 'No-shows', noShows.length],
+            ] as const
+          ).map(([k, label, n]) => (
+            <button key={k} className={'pill' + (focus === k ? ' on' : '')} aria-pressed={focus === k} onClick={() => pick(k)}>
+              {label} <span className="n">{n}</span>
+              {focus === k ? <span className="px" aria-hidden="true"><I.x size={11} /></span> : null}
+            </button>
+          ))}
         </div>
         <div className="spacer" />
         <div className="shift">
@@ -299,14 +322,22 @@ function Dashboard({
               <I.calendar size={17} />
             </span>
             <div>
-              <div className="card-title">Patients today</div>
-              <div className="card-sub">{appts.length} appointments &middot; 4 chairs &middot; 3 doctors</div>
+              <div className="card-title">{head.title}</div>
+              <div className="card-sub">{head.sub}</div>
             </div>
           </div>
           <div className="head-right">
             <div className="seg small" role="group" aria-label="Filter appointments">
               {(['All', 'Expected', 'In clinic', 'Finished'] as const).map((f) => (
-                <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                <button
+                  key={f}
+                  className={!focus && filter === f ? 'on' : ''}
+                  aria-pressed={!focus && filter === f}
+                  onClick={() => {
+                    setFocus('');
+                    setFilter(f);
+                  }}
+                >
                   {f}
                   <span className="n">{counts[f]}</span>
                 </button>
@@ -319,62 +350,111 @@ function Dashboard({
         </div>
 
         <div className="patients-body">
-          <div className={'nextup' + (nextUp ? '' : ' done')} aria-live="polite">
-            {nextUp ? (
-              <>
-                <div>
-                  <div className="k">Next up &middot; {hhmm(nextUp.start)}</div>
-                  <h3>{nextUp.name}</h3>
-                  <p>
-                    {nextUp.detail} &middot; Ch{nextUp.chair} &middot; {arrived ? 'in lobby' : 'not checked in yet'}
-                  </p>
-                  <p className="dim">
-                    {blocked
-                      ? `Chair ${nextUp.chair} busy: ${occupant!.name} is still in`
-                      : arrived
-                      ? NOW > nextUp.start
-                        ? `Waiting ${Math.round((NOW - nextUp.start) * 60)} min`
-                        : 'Checked in early'
-                      : nextUp.state === 'unconfirmed'
-                        ? 'Visit not confirmed'
-                        : `Due in ${span(nextUp.start - NOW)}`}{' '}
-                    &middot; Dr. {doctorOf(nextUp.chair)}
-                  </p>
-                </div>
-                <div className="hero-acts">
-                  <button
-                    className="btn-seat"
-                    onClick={seatAct.run}
-                    disabled={blocked}
-                    aria-busy={seatAct.busy || undefined}
-                    aria-label={
-                      blocked
-                        ? `Chair ${nextUp.chair} is busy, ${nextUp.name} cannot be seated yet`
-                        : arrived
-                          ? `Seat ${nextUp.name} in chair ${nextUp.chair}`
-                          : `Check in ${nextUp.name}`
-                    }
-                  >
-                    {blocked ? `Chair ${nextUp.chair} busy` : arrived ? 'Seat' : 'Check in'}{' '}
-                    {blocked ? null : (
-                      <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : arrived ? <I.arrowR size={13} /> : <I.check size={13} />}</span>
-                    )}
-                  </button>
-                  {blocked ? (
-                    <button className="btn-text" onClick={() => onFinish(occupant!)}>
-                      Finish {occupant!.name.split(' ')[0]}&rsquo;s visit
-                    </button>
-                  ) : null}
-                </div>
-              </>
-            ) : (
+          {focus ? (
+            <div className="nextup plain side" aria-live="polite">
               <div>
-                <div className="k">Next up</div>
-                <h3>No one waiting</h3>
-                <p>Every patient today is seated or finished.</p>
+                <div className="k">{focus === 'waitlist' ? 'Waiting for a slot' : focus === 'recalls' ? 'Due for a recall' : 'Missed today'}</div>
+                <ul className="side-list">
+                  {focus === 'waitlist'
+                    ? waitlist.map((w) => (
+                        <li key={w.name}>
+                          <b>{w.name}</b>
+                          <span>
+                            {w.need} &middot; {w.note}
+                          </span>
+                        </li>
+                      ))
+                    : focus === 'recalls'
+                      ? recalls.map((r) => (
+                          <li key={r.name}>
+                            <b>{r.name}</b>
+                            <span className={/overdue/.test(r.due) ? 'overdue' : undefined}>
+                              {r.due} &middot; last {r.last}
+                            </span>
+                          </li>
+                        ))
+                      : noShows.length
+                        ? noShows.map((a) => (
+                            <li key={a.id}>
+                              <button onClick={(e) => onVisit(a, e.currentTarget)}>
+                                <b>{a.name}</b>
+                                <span>
+                                  {hhmm(a.start)} &middot; Ch{a.chair} &middot; Dr. {doctorOf(a.chair)}
+                                </span>
+                              </button>
+                            </li>
+                          ))
+                        : <li><span>No one missed a visit today.</span></li>}
+                </ul>
               </div>
-            )}
-          </div>
+              {focus === 'waitlist' ? (
+                <button className="btn-seat" onClick={onOffer}>
+                  {offerSent ? 'Offer sent' : offer.label} <span aria-hidden="true">{offerSent ? <I.check size={13} /> : <I.arrowR size={13} />}</span>
+                </button>
+              ) : focus === 'recalls' ? (
+                <button className="btn-seat" onClick={() => go('pulse')}>
+                  Open recalls <span aria-hidden="true"><I.arrowR size={13} /></span>
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className={'nextup' + (nextUp ? '' : ' done')} aria-live="polite">
+              {nextUp ? (
+                <>
+                  <div>
+                    <div className="k">Next up &middot; {hhmm(nextUp.start)}</div>
+                    <h3>{nextUp.name}</h3>
+                    <p>
+                      {nextUp.detail} &middot; Ch{nextUp.chair} &middot; {arrived ? 'in lobby' : 'not checked in yet'}
+                    </p>
+                    <p className="dim">
+                      {blocked
+                        ? `Chair ${nextUp.chair} busy: ${occupant!.name} is still in`
+                        : arrived
+                        ? NOW > nextUp.start
+                          ? `Waiting ${Math.round((NOW - nextUp.start) * 60)} min`
+                          : 'Checked in early'
+                        : nextUp.state === 'unconfirmed'
+                          ? 'Visit not confirmed'
+                          : `Due in ${span(nextUp.start - NOW)}`}{' '}
+                      &middot; Dr. {doctorOf(nextUp.chair)}
+                    </p>
+                  </div>
+                  <div className="hero-acts">
+                    <button
+                      className="btn-seat"
+                      onClick={seatAct.run}
+                      disabled={blocked}
+                      aria-busy={seatAct.busy || undefined}
+                      aria-label={
+                        blocked
+                          ? `Chair ${nextUp.chair} is busy, ${nextUp.name} cannot be seated yet`
+                          : arrived
+                            ? `Seat ${nextUp.name} in chair ${nextUp.chair}`
+                            : `Check in ${nextUp.name}`
+                      }
+                    >
+                      {blocked ? `Chair ${nextUp.chair} busy` : arrived ? 'Seat' : 'Check in'}{' '}
+                      {blocked ? null : (
+                        <span aria-hidden="true">{seatAct.busy ? <span className="spinner" /> : arrived ? <I.arrowR size={13} /> : <I.check size={13} />}</span>
+                      )}
+                    </button>
+                    {blocked ? (
+                      <button className="btn-text" onClick={() => onFinish(occupant!)}>
+                        Finish {occupant!.name.split(' ')[0]}&rsquo;s visit
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <div className="k">Next up</div>
+                  <h3>No one waiting</h3>
+                  <p>Every patient today is seated or finished.</p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div ref={tlRef} className={'tl-scroll' + (fade.l ? ' fade-l' : '') + (fade.r ? ' fade-r' : '')}>
           <div className="tl">
@@ -415,7 +495,7 @@ function Dashboard({
                         />
                       ))}
                     {openSlots
-                      .filter((s) => s.chair === ch)
+                      .filter((s) => s.chair === ch && focus !== 'noshow')
                       .map((s) => (
                         <button
                           key={s.id}
@@ -435,7 +515,7 @@ function Dashboard({
                           )}
                         </button>
                       ))}
-                    {ch === offer.chair ? (
+                    {ch === offer.chair && (focus === '' || focus === 'waitlist') ? (
                       <button
                         className={'chip offer' + (offerSent ? ' sent' : '')}
                         style={{ left: left(DAY_START + offer.start), width: width(offer.dur) }}

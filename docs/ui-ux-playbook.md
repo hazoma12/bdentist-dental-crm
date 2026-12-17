@@ -421,3 +421,10 @@ Each screen now opens with a short "what needs you" card. Every tile is one fact
 - **Chair utilization:** plain 8px bars with a rounded end and the dashed 75% target, in place of the striped bars.
 - **Hierarchy:** the first insight tile (the most important) sits forward with a border, shadow and a bigger line. The voice bar moved to the bottom right so it no longer covers the middle of the page.
 - **States:** empty states were already in place for lists that can empty. Loading and error looks need real data loading, which is logic, so they were left for when the app talks to a backend.
+
+## Appendix: schedule quick tabs (eighth pass)
+
+- Waitlist, Recalls and No-shows above the dashboard card are now filters for the timeline, not links to Pulse. Each is a toggle (`aria-pressed`, a small x when on); pressing it again, or any of All / Expected / In clinic / Finished, shows the whole day again.
+- Waitlist keeps the open slots and the 16:30 offer; Recalls keeps the open slots; No-shows keeps the no-show visits. The card title says what is shown, and the panel on the left lists the people behind the tab with its one action.
+- On narrow screens the timeline scrolls to the first thing the tab kept.
+- Pills everywhere are brighter (white at 72% on the light page) so they no longer look disabled.

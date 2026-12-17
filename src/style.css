@@ -52,8 +52,8 @@
   /* surfaces and fills that used to be raw hex (tokenised for the dark theme) */
   --fill: #f7f8f9;
   --fill-hover: #f0f1f3;
-  --pill: rgba(255, 255, 255, .38);
-  --pill-hover: rgba(255, 255, 255, .62);
+  --pill: rgba(255, 255, 255, .72);
+  --pill-hover: #ffffff;
   --grid-line: #e9ebee;
   --chip-face: #f4f5f6;
   --chip-line: #e6e8eb;
@@ -150,8 +150,8 @@
   --steel: #7d8ea6;
   --fill: #202326;
   --fill-hover: #2a2d31;
-  --pill: rgba(255, 255, 255, .07);
-  --pill-hover: rgba(255, 255, 255, .13);
+  --pill: rgba(255, 255, 255, .10);
+  --pill-hover: rgba(255, 255, 255, .16);
   --grid-line: #2a2e33;
   --chip-face: #22252a;
   --chip-line: #30343a;
@@ -453,6 +453,7 @@ button {
 }
 .pill:hover { background: var(--pill-hover); }
 .pill .n { color: var(--muted); font-weight: 400; }
+.pill .px { display: inline-grid; margin-right: -3px; opacity: .8; }
 .pill, .seg button, .navlink, .ghost { white-space: nowrap; }
 
 .spacer { flex: 1; }
@@ -1487,6 +1488,17 @@ h2.tab { margin: 0; font-family: inherit; }
 .screen .patients-body { align-items: start; }
 .screen .nextup { align-self: stretch; }
 .nextup.pinned { align-self: start; position: sticky; top: var(--sp-4); }
+/* the list beside the timeline when a quick tab narrows it */
+.side-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+.side-list li { border-top: 1px solid var(--line); }
+.side-list li:first-child { border-top: 0; }
+.side-list li > b, .side-list li > span, .side-list button { display: block; }
+.side-list li > b, .side-list button b { display: block; font-size: var(--fs-sm); font-weight: 500; color: var(--ink); padding-top: 8px; }
+.side-list li > span, .side-list button span { display: block; font-size: var(--fs-xs); color: var(--muted); padding: 1px 0 8px; }
+.side-list span.overdue { color: var(--ember-ink); }
+:root[data-theme='dark'] .side-list span.overdue { color: var(--ember); }
+.side-list button { width: 100%; text-align: left; border-radius: 10px; margin: 0 -8px; padding: 0 8px; width: calc(100% + 16px); }
+.side-list button:hover { background: var(--row-hover); }
 .nextup .btn-seat:disabled { opacity: .55; cursor: default; }
 .card-head .search { order: 0; width: 220px; height: 34px; background: var(--raise); }
 .recall-btn:disabled { cursor: default; opacity: .75; }
