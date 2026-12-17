@@ -1693,7 +1693,7 @@ function FinanceScreen({
                       <td className="num cell-end">{money(i.amount)}</td>
                       <td className="sub" data-label={isPaid ? undefined : 'Due'}>
                         {isPaid ? '' : i.due}
-                        {isPaid ? null : <span className={'rel' + ((daysFromToday(i.due) ?? 0) < 0 ? ' late' : '')}>{relDue(i.due)}</span>}
+                        {isPaid ? null : <span className={'rel' + ((daysFromToday(i.due) ?? 0) < 0 ? ' past' : '')}>{relDue(i.due)}</span>}
                       </td>
                       <td>
                         <span className={'status ' + (isPaid ? 'ok' : done ? 'peri' : label === 'Overdue' ? 'warn' : 'grey')}>
