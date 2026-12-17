@@ -14,6 +14,10 @@ npm run dev      # http://localhost:5173
 npm run build    # static build in dist/
 ```
 
+## Design standard
+
+Every screen follows [docs/ui-ux-playbook.md](docs/ui-ux-playbook.md): one type ramp, a 4/8 spacing scale, colour roles with the measured contrast ratios written down, the six states for every control, keyboard and focus rules, empty/loading/error contracts, and the breakpoints down to phone. Run the checks in its section 9 before shipping a build.
+
 ## What is in it
 
 **Dashboard** — the screen from the shot.
