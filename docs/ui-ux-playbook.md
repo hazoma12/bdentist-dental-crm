@@ -412,3 +412,12 @@ Each screen now opens with a short "what needs you" card. Every tile is one fact
 - **Chair utilization:** a dashed 75% target tick on each chair and a "below" pill on chairs under it.
 - **Treatment mix:** the track is now 100% of visits, so each bar shows its real share (before, the leader filled the whole track).
 - **Code:** one `productionSeries(range)` builder feeds both charts; the week data lives in one place; the dashed target tick, the small status pill, the tooltip and the legend reuse existing styles; the unused radar component and its tokens are gone.
+
+## Appendix: seventh pass, 2026-12-17 (design review fixes, no logic changes)
+
+- **Contrast:** cards are white on a greyer page; things inside a card (insight tiles, icon circles, segmented controls) use a light grey inset; menus and the Lumi sheet stay white through a new `--pop` token. Big numbers moved from weight 300 to 400.
+- **Header:** the greeting is a small line; the headline is the day ("11 visits today · 3 things need you"), using the same count as the voice bar's suggestions.
+- **Hero card:** the purple-to-pink gradient is now a calm peri. On Analytics the hero is a plain inset (`<Hero plain>`), because it is a summary, not an action.
+- **Chair utilization:** plain 8px bars with a rounded end and the dashed 75% target, in place of the striped bars.
+- **Hierarchy:** the first insight tile (the most important) sits forward with a border, shadow and a bigger line. The voice bar moved to the bottom right so it no longer covers the middle of the page.
+- **States:** empty states were already in place for lists that can empty. Loading and error looks need real data loading, which is logic, so they were left for when the app talks to a backend.

@@ -754,6 +754,7 @@ function Hero({
   acts,
   pinned,
   done,
+  plain,
   heroRef,
 }: {
   k: string;
@@ -762,10 +763,11 @@ function Hero({
   acts?: React.ReactNode;
   pinned?: boolean;
   done?: boolean;
+  plain?: boolean;
   heroRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
-    <div ref={heroRef} className={'nextup' + (done ? ' done' : '') + (pinned ? ' pinned' : '')} aria-live="polite">
+    <div ref={heroRef} className={'nextup' + (done ? ' done' : '') + (pinned ? ' pinned' : '') + (plain ? ' plain' : '')} aria-live="polite">
       <div>
         <div className="k">{k}</div>
         <h3>{title}</h3>
@@ -1511,6 +1513,7 @@ function AnalyticsScreen({
         </CardHead>
         <div className="patients-body">
           <Hero
+            plain
             k={hero.k}
             title={hero.t}
             acts={
@@ -2809,9 +2812,13 @@ export default function App() {
 
       <main id="main" ref={mainRef} tabIndex={-1}>
       <div className="head">
-        <h1 className="greet">
-          Good afternoon, <span>Emma</span>
-        </h1>
+        {/* the greeting steps back to one line; the headline is what the day looks like */}
+        <div>
+          <p className="greet-hi">Good afternoon, Emma</p>
+          <h1 className="greet">
+            {dayAppts.length} visits today<span> &middot; {suggestions ? `${plural(suggestions, 'thing needs', 'things need')} you` : 'nothing needs you'}</span>
+          </h1>
+        </div>
         <div className="meta">
           <div className="metablock">
             <span className="metaic">
