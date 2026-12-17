@@ -252,6 +252,7 @@ function Dashboard({
     if (!el) return;
     const update = () => {
       const max = el.scrollWidth - el.clientWidth;
+      el.style.setProperty('--tl-x', el.scrollLeft + 'px'); // keeps the chair names pinned on the left
       setFade((f) => {
         const next = { l: el.scrollLeft > 2, r: max - el.scrollLeft > 2 };
         return next.l === f.l && next.r === f.r ? f : next;

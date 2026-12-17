@@ -641,7 +641,18 @@ button {
 }
 
 .tl-row { position: relative; height: 62px; }
-.tl-label { position: absolute; left: calc(-1 * var(--tl-gut)); top: 9px; width: calc(var(--tl-gut) - 10px); }
+.tl-label {
+  position: absolute;
+  left: calc(-1 * var(--tl-gut));
+  top: 0;
+  bottom: 0;
+  width: var(--tl-gut);
+  padding: 9px 10px 0 0;
+  /* when the timeline scrolls sideways the chair names stay pinned, and the visits slide under them */
+  transform: translateX(var(--tl-x, 0px));
+  background: var(--card);
+  z-index: 4;
+}
 .tl-label b { display: block; font-size: var(--fs-sm); font-weight: 500; }
 .tl-label span { display: block; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -1067,7 +1078,7 @@ button {
 
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .tile { padding: 14px 16px; }
-.tile .tl-label { position: static; width: auto; }
+.tile .tl-label { position: static; width: auto; padding: 0; background: none; transform: none; }
 .tile .tv { font-size: var(--fs-4xl); font-weight: 400; letter-spacing: -0.03em; margin-top: 6px; }
 .tile .tn { font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
 
@@ -1375,10 +1386,10 @@ tbody tr[role="button"] { cursor: pointer; }
 .chip.offer.sent .dt { color: var(--ok-ink); }
 .chip.offer.sent .go { background: var(--ok-ink); color: var(--ok-bg); }
 .tl-scroll.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
-.tl-scroll.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.tl-scroll.fade-l { -webkit-mask-image: linear-gradient(90deg, #000 72px, transparent 72px, #000 108px); mask-image: linear-gradient(90deg, #000 72px, transparent 72px, #000 108px); }
 .tl-scroll.fade-l.fade-r {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 72px, transparent 72px, #000 108px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, #000 72px, transparent 72px, #000 108px, #000 calc(100% - 36px), transparent);
 }
 
 .paybtn:disabled { background: var(--ok-bg); color: var(--ok-ink); cursor: default; padding-right: 13px; }
@@ -1466,7 +1477,7 @@ button.vb-chip:hover { background: rgba(255, 255, 255, .2); }
 :root[data-density='compact'] .tl-row { height: 50px; }
 :root[data-density='compact'] .tl-body { height: 200px; }
 :root[data-density='compact'] .chip { height: 42px; padding-top: 7px; padding-bottom: 2px; }
-:root[data-density='compact'] .tl-label { top: 7px; }
+:root[data-density='compact'] .tl-label { padding-top: 7px; }
 :root[data-density='compact'] .nextup { min-height: 0; padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
 :root[data-density='compact'] .card-pad { padding: var(--sp-3) 14px 14px; }
 :root[data-density='compact'] .patients-body,

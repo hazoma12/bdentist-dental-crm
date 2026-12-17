@@ -426,5 +426,5 @@ Each screen now opens with a short "what needs you" card. Every tile is one fact
 
 - Waitlist, Recalls and No-shows above the dashboard card are now filters for the timeline, not links to Pulse. Each is a toggle (`aria-pressed`, a small x when on); pressing it again, or any of All / Expected / In clinic / Finished, shows the whole day again.
 - Waitlist keeps the open slots and the 16:30 offer; Recalls keeps the open slots; No-shows keeps the no-show visits. The card title says what is shown, and the panel on the left lists the people behind the tab with its one action.
-- On narrow screens the timeline scrolls to the first thing the tab kept.
+- On narrow screens the timeline scrolls to the first thing the tab kept, and the chair names stay pinned on the left while it scrolls (the visits slide under them).
 - Pills everywhere are brighter (white at 72% on the light page) so they no longer look disabled.
