@@ -392,3 +392,14 @@ Patients, Analytics, Finance and Pulse now use the dashboard's own components in
 6. Patients reads live visit state, so check-ins, seating, reminders and finishes match the dashboard, and the visit card opens from the patients screen too. Finance shares the dashboard's payment-link state.
 
 Checked: tsc and build, every screen light and dark at 1441/1440/1280/1100/768/390 with no sideways scroll, the click-through flows on Patients, Finance, Pulse and Analytics, and the dashboard flow test again.
+
+## Appendix: fifth pass, 2026-12-17 (every screen says what matters and what to do)
+
+Each screen now opens with a short "what needs you" card. Every tile is one fact, one line on why it matters, and one button that deals with it. All of it is worked out from the live schedule, invoices, KPIs and chairs, so handling something anywhere updates every screen.
+
+- **Patients, "What needs you today":** who to collect from before they leave (in the chair and owing), who hasn't confirmed (with a working "Send reminders"), who missed their visit (with today's free slots), and today's first visit (opens the visit card). Rows carry small flags: "Collect ₴…", "First visit", "Rebook".
+- **Analytics, "What the numbers say":** the biggest KPI gap, the KPI that is close to target with the action that closes it (recalls), the least used chair and its gap, and the month's trend.
+- **Finance, "Where the money is":** everyone who owes money is in the clinic today (who is in the chair, who comes later), the biggest balance and its share, and what falls due next. The Due column now says "1 day overdue" or "in 4 days".
+- **Pulse:** the feed is built from the live day and grouped into Now and Later today. The hero is the most urgent open item with its real action (seat, send links, finish, remind, send the offer, find a slot). Handled items show as done; the count is what is still open.
+- **Data fix:** Olena Hnatiuk and Iryna Kovalenko showed a balance on Patients while Finance showed their invoices paid. Their balances are now 0, so Patients and Finance agree (₴13,600 open on both).
+- **State fix:** payment links sent from Finance now live in App, so they survive leaving the screen and Pulse sees them.

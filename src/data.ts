@@ -99,11 +99,11 @@ export const patients = [
   { id: 'p2', name: 'Maksym Lysenko', treatment: 'Root canal #46', phone: '+380 50 918 34 71', last: '18 Sep 2026', next: 'Today, 11:00', balance: 1200, status: 'In clinic' },
   { id: 'p3', name: 'Taras Shevchuk', treatment: 'Implant, stage 2', phone: '+380 63 447 19 55', last: '05 Oct 2026', next: 'Today, 11:00', balance: 8400, status: 'In clinic' },
   { id: 'p4', name: 'Andrii Boiko', treatment: 'Filling #36', phone: '+380 99 210 76 40', last: 'Today', next: 'Today, 09:45', balance: 0, status: 'Finished' },
-  { id: 'p5', name: 'Olena Hnatiuk', treatment: 'Hygiene', phone: '+380 68 330 51 27', last: 'Today', next: 'Today, 09:20', balance: 450, status: 'Finished' },
+  { id: 'p5', name: 'Olena Hnatiuk', treatment: 'Hygiene', phone: '+380 68 330 51 27', last: 'Today', next: 'Today, 09:20', balance: 0, status: 'Finished' },
   { id: 'p6', name: 'Yuliia Romaniuk', treatment: 'Hygiene', phone: '+380 66 802 44 19', last: '12 Jun 2026', next: 'Today, 15:00', balance: 900, status: 'Unconfirmed' },
   { id: 'p7', name: 'Viktor Havryliuk', treatment: 'Crown #24', phone: '+380 93 118 62 08', last: '28 Sep 2026', next: 'Today, 16:30', balance: 3100, status: 'Unconfirmed' },
   { id: 'p8', name: 'Anna Moroz', treatment: 'Consultation', phone: '+380 67 905 31 66', last: 'first visit', next: 'Today, 16:00', balance: 0, status: 'Expected' },
-  { id: 'p9', name: 'Iryna Kovalenko', treatment: 'Hygiene', phone: '+380 50 224 87 13', last: '20 Aug 2026', next: 'No-show today', balance: 700, status: 'No-show' },
+  { id: 'p9', name: 'Iryna Kovalenko', treatment: 'Hygiene', phone: '+380 50 224 87 13', last: '20 Aug 2026', next: 'No-show today', balance: 0, status: 'No-show' },
   { id: 'p10', name: 'Mariia Oliinyk', treatment: 'Whitening', phone: '+380 63 771 20 94', last: '01 Jul 2026', next: 'Today, 13:40', balance: 0, status: 'Expected' },
 ];
 

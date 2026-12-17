@@ -820,6 +820,75 @@ function GoBtn({ label, onClick, disabled }: { label: string; onClick: () => voi
   );
 }
 
+/* "what needs you" tiles: one fact, why it matters, and the button that deals with it */
+type InsTone = 'warn' | 'peri' | 'ok' | 'grey';
+type Insight = {
+  id: string;
+  tone: InsTone;
+  k: string;
+  t: React.ReactNode;
+  s: React.ReactNode;
+  act?: { label: string; run: (el: HTMLElement) => void; done?: boolean; doneLabel?: string };
+};
+function Insights({ title, sub, items }: { title: string; sub: React.ReactNode; items: Insight[] }) {
+  if (!items.length) return null;
+  return (
+    <section className="card card-pad insights" aria-label={title}>
+      <div className="chead">
+        <div>
+          <div className="t">{title}</div>
+          <div className="s">{sub}</div>
+        </div>
+        <span className="ic" aria-hidden="true">
+          <I.sparkle size={13} />
+        </span>
+      </div>
+      <ul className="ins-grid" data-n={items.length}>
+        {items.map((x) => (
+          <li key={x.id} className={'ins ins-' + x.tone + (x.act?.done ? ' done' : '')}>
+            <div className="ins-k">
+              <span className="dot" aria-hidden="true" />
+              {x.k}
+            </div>
+            <div className="ins-t">{x.t}</div>
+            <div className="ins-s">{x.s}</div>
+            {x.act ? (
+              <button className="ghost sm ins-act" onClick={(e) => x.act!.run(e.currentTarget)} disabled={x.act.done}>
+                {x.act.done ? (
+                  <>
+                    <I.check size={12} /> {x.act.doneLabel ?? 'Done'}
+                  </>
+                ) : (
+                  <>
+                    {x.act.label} <I.arrowR size={12} />
+                  </>
+                )}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// the demo's today is Thu 29 Oct; turns "28 Oct" into "1 day overdue" and "02 Nov" into "in 4 days"
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const daysFromToday = (due: string) => {
+  const [d, m] = due.split(' ');
+  const mi = MONTHS.indexOf(m);
+  if (mi < 0) return null;
+  return Math.round((Date.UTC(2026, mi, Number(d)) - Date.UTC(2026, 9, 29)) / 864e5);
+};
+const relDue = (due: string) => {
+  const n = daysFromToday(due);
+  if (n === null) return '';
+  if (n === 0) return 'due today';
+  if (n < 0) return `${-n} day${n === -1 ? '' : 's'} overdue`;
+  return `in ${n} day${n === 1 ? '' : 's'}`;
+};
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 const STATUS_TONE: Record<string, string> = {
   'In clinic': 'peri',
@@ -842,6 +911,8 @@ function PatientsScreen({
   paySent,
   onPay,
   go,
+  onAsk,
+  onRemind,
 }: {
   initialQuery?: string;
   dayAppts: Appt[];
@@ -852,6 +923,8 @@ function PatientsScreen({
   paySent: boolean;
   onPay: () => void;
   go: (screen: string) => void;
+  onAsk: (q: string) => void;
+  onRemind: (ids: string[]) => void;
 }) {
   const [q, setQ] = useState(initialQuery);
   useEffect(() => setQ(initialQuery), [initialQuery]);
@@ -897,6 +970,110 @@ function PatientsScreen({
   const toCome = dayAppts.filter((a) => a.state === 'expected' || a.state === 'unconfirmed').length;
   const overdue = invoices.filter((i) => i.status === 'Overdue');
   const heroRef = useRef<HTMLDivElement>(null);
+
+  // what the front desk should act on today, worked out from the live schedule and the open invoices
+  const unpaid = invoices.filter((i) => i.status !== 'Paid');
+  const owesOf = (name: string) => unpaid.filter((i) => i.patient === name).reduce((s, i) => s + i.amount, 0);
+  const overdueOf = (name: string) => invoices.find((i) => i.patient === name && i.status === 'Overdue');
+  const collectNow = recs.filter((r) => r.a?.state === 'inclinic' && owesOf(r.name) > 0);
+  const collectSum = collectNow.reduce((s, r) => s + owesOf(r.name), 0);
+  const lateDebt = collectNow.map((r) => overdueOf(r.name)).filter(Boolean) as typeof invoices;
+  const toConfirm = recs.filter((r) => r.a?.state === 'unconfirmed' && !r.acts?.arrived);
+  const toRemindR = toConfirm.filter((r) => !r.acts?.reminded);
+  const confirmHours = toConfirm.reduce((s, r) => s + (r.a?.dur ?? 0), 0);
+  const confirmDebt = toConfirm.filter((r) => owesOf(r.name) > 0);
+  const missed = recs.filter((r) => r.a?.state === 'noshow');
+  const firstTimers = recs.filter((r) => r.last === 'first visit' && r.a && (r.a.state === 'expected' || r.a.state === 'unconfirmed'));
+  const freeLater = openSlots.filter((s) => s.start > NOW).map((s) => hhmm(s.start));
+  const inBalanceView = group === 'In clinic' && only === 'balance';
+  const insights: Insight[] = [];
+  if (collectNow.length)
+    insights.push({
+      id: 'collect',
+      tone: 'warn',
+      k: 'Collect before they leave',
+      t: (
+        <>
+          {money(collectSum)} from {joinNames(collectNow.map((r) => first(r.name)))}
+        </>
+      ),
+      s: (
+        <>
+          {collectNow.length === 1 ? 'In the chair now.' : 'Both are in the chair now.'}{' '}
+          {lateDebt.length ? `${first(lateDebt[0].patient)}'s ${money(lateDebt[0].amount)} was due on ${lateDebt[0].due}.` : ''}
+        </>
+      ),
+      act: {
+        label: inBalanceView ? 'Show everyone' : 'Show them',
+        run: () => {
+          setGroup(inBalanceView ? 'All' : 'In clinic');
+          setOnly(inBalanceView ? '' : 'balance');
+          setQ('');
+        },
+      },
+    });
+  if (toConfirm.length)
+    insights.push({
+      id: 'confirm',
+      tone: toRemindR.length ? 'warn' : 'peri',
+      k: 'Not confirmed yet',
+      t: joinNames(toConfirm.map((r) => `${first(r.name)} ${hhmm(r.a!.start)}`)),
+      s: (
+        <>
+          {plural(Math.round(confirmHours), 'hour')} of chair time depend on {toConfirm.length === 1 ? 'this visit' : 'these visits'}.
+          {confirmDebt.length ? ` ${first(confirmDebt[0].name)} also owes ${money(owesOf(confirmDebt[0].name))}.` : ''}
+        </>
+      ),
+      act: {
+        label: toRemindR.length === 1 ? 'Send a reminder' : 'Send reminders',
+        run: () => onRemind(toRemindR.map((r) => r.a!.id)),
+        done: !toRemindR.length,
+        doneLabel: 'Reminders sent',
+      },
+    });
+  if (missed.length)
+    insights.push({
+      id: 'missed',
+      tone: 'peri',
+      k: 'Missed today',
+      t: (
+        <>
+          {missed[0].name} didn&rsquo;t come at {hhmm(missed[0].a!.start)}
+        </>
+      ),
+      s: (
+        <>
+          {missed[0].treatment}.{freeLater.length ? ` Free slots later today: ${joinNames(freeLater)}.` : ''}
+        </>
+      ),
+      act: { label: 'Find a slot', run: () => onAsk('Any free slots?') },
+    });
+  if (firstTimers.length)
+    insights.push({
+      id: 'first',
+      tone: 'ok',
+      k: 'First visit',
+      t: (
+        <>
+          {firstTimers[0].name} at {hhmm(firstTimers[0].a!.start)}
+        </>
+      ),
+      s: (
+        <>
+          {firstTimers[0].treatment} with Dr. {doctorOf(firstTimers[0].a!.chair)}. No history on file yet.
+        </>
+      ),
+      act: { label: 'Visit card', run: (el) => onOpenVisit(firstTimers[0].a!, el) },
+    });
+  const flagOf = (r: (typeof recs)[number]): [string, string] | null =>
+    r.a?.state === 'inclinic' && owesOf(r.name) > 0
+      ? ['warn', `Collect ${money(owesOf(r.name))}`]
+      : r.last === 'first visit'
+        ? ['ok', 'First visit']
+        : r.a?.state === 'noshow'
+          ? ['peri', 'Rebook']
+          : null;
+
   // on narrow screens the hero sits above the list, so bring it into view when a row is picked
   const pick = (id: string) => {
     setSel(id);
@@ -961,6 +1138,12 @@ function PatientsScreen({
           {inChair} in the chair <span className="n">&middot; {toCome} still to come</span>
         </div>
       </ScreenTop>
+
+      <Insights
+        title="What needs you today"
+        sub={<>{plural(insights.filter((x) => !x.act?.done).length, 'thing')} to act on &middot; from today&rsquo;s schedule and invoices</>}
+        items={insights}
+      />
 
       <div className="card patients">
         <CardHead icon={<I.users size={17} />} title="Patient records" sub={<>{recs.length} active records &middot; {owing.length} with an open balance</>}>
@@ -1041,7 +1224,10 @@ function PatientsScreen({
                       <div className="who">
                         <Av name={p.name} />
                         <div>
-                          <div className="nm">{p.name}</div>
+                          <div className="nm">
+                            {p.name}
+                            {flagOf(p) ? <span className={'flag ' + flagOf(p)![0]}>{flagOf(p)![1]}</span> : null}
+                          </div>
                           <div className="sub phone">{p.phone}</div>
                         </div>
                       </div>
@@ -1125,7 +1311,17 @@ function PatientsScreen({
 }
 
 /* ---------------- analytics ---------------- */
-function AnalyticsScreen({ go }: { go: (screen: string) => void }) {
+function AnalyticsScreen({
+  go,
+  onAsk,
+  recallSent,
+  onRecall,
+}: {
+  go: (screen: string) => void;
+  onAsk: (q: string) => void;
+  recallSent: boolean;
+  onRecall: () => void;
+}) {
   const [range, setRange] = useState<'Today' | 'Week' | 'Month'>('Month');
   // one chart, three ranges: hourly today, daily this week, monthly this half-year (thousands of hryvnia)
   const series =
@@ -1141,6 +1337,72 @@ function AnalyticsScreen({ go }: { go: (screen: string) => void }) {
   const k = (v: number) => money(Math.round(v * 1000));
   const titles = { Today: 'Production by hour', Week: 'Production by day', Month: 'Production by month' };
   const low = kpis.filter((x) => x.value < x.target);
+
+  // the few readings that should change what the clinic does next
+  const gaps = [...low].sort((a, b) => b.target - b.value - (a.target - a.value));
+  const recallKpi = kpis.find((x) => x.label === 'Recall');
+  const overdueRecalls = recalls.filter((r) => /overdue/.test(r.due));
+  const emptiest = [...chairs].sort((a, b) => a.pct - b.pct)[0];
+  const emptyGap = openSlots.find((o) => o.chair === emptiest.n && o.start > NOW);
+  const lastM = monthProduction[monthProduction.length - 1];
+  const prevM = monthProduction[monthProduction.length - 2];
+  const growth = Math.round(((lastM.value - prevM.value) / prevM.value) * 100);
+  const isBest = monthProduction.every((m) => m.value <= lastM.value);
+  const insights: Insight[] = [];
+  if (gaps[0])
+    insights.push({
+      id: 'gap',
+      tone: 'warn',
+      k: 'Biggest gap',
+      t: `${gaps[0].label} ${gaps[0].value}% vs ${gaps[0].target}% target`,
+      s: (
+        <>
+          {gaps[0].target - gaps[0].value} points short.
+          {gaps[1] && gaps[1] !== recallKpi ? ` ${gaps[1].label} is next, ${gaps[1].target - gaps[1].value} points under ${gaps[1].target}%.` : ''}
+        </>
+      ),
+      act: { label: 'See all KPIs', run: () => scrollTo('an-kpis') },
+    });
+  if (recallKpi && recallKpi.value < recallKpi.target)
+    insights.push({
+      id: 'recall',
+      tone: 'peri',
+      k: 'Close to target',
+      t: `Recall ${recallKpi.value}% vs ${recallKpi.target}%`,
+      s: (
+        <>
+          {plural(recalls.length, 'patient')} are due for a recall, {overdueRecalls.length} of them overdue.
+        </>
+      ),
+      act: { label: `Recall ${recalls.length} patients`, run: onRecall, done: recallSent, doneLabel: 'Recalls sent' },
+    });
+  insights.push({
+    id: 'chair',
+    tone: 'grey',
+    k: 'Least used chair',
+    t: `Chair ${emptiest.n} at ${emptiest.pct}%`,
+    s: (
+      <>
+        {emptiest.note.startsWith('free') ? `Free from ${emptiest.note.split('\u2192')[1]} today.` : emptiest.note}
+        {emptyGap ? ` It has a ${emptyGap.label} gap at ${hhmm(emptyGap.start)}.` : ''}
+      </>
+    ),
+    act: { label: 'Fill the gap', run: () => onAsk('Any free slots?') },
+  });
+  insights.push({
+    id: 'trend',
+    tone: 'ok',
+    k: 'Trend',
+    t: isBest ? `${lastM.label === 'Oct' ? 'October' : lastM.label} is the best of ${monthProduction.length} months` : `${lastM.label}: ${k(lastM.value)}`,
+    s: (
+      <>
+        {k(lastM.value)}, {growth >= 0 ? '+' : ''}
+        {growth}% on {prevM.label === 'Sep' ? 'September' : prevM.label}. {treatmentMix[0].label} is {treatmentMix[0].value}% of visits.
+      </>
+    ),
+    act: { label: 'Open finance', run: () => go('finance') },
+  });
+
   const hero =
     range === 'Today'
       ? { k: 'Today · 09:00 to 18:00', t: money(finance.productionToday), p: `${Math.round((finance.productionToday / finance.plan) * 100)}% of the ${money(finance.plan)} plan`, d: `Busiest hour ${top.label}:00 · ${k(max)}` }
@@ -1165,6 +1427,8 @@ function AnalyticsScreen({ go }: { go: (screen: string) => void }) {
           {low.length} of {kpis.length} KPIs below target
         </div>
       </ScreenTop>
+
+      <Insights title="What the numbers say" sub="October so far, with what to do about each" items={insights} />
 
       <div className="card patients">
         <CardHead icon={<I.trend size={17} />} title={titles[range]} sub="Thousands of hryvnia">
@@ -1237,9 +1501,23 @@ function AnalyticsScreen({ go }: { go: (screen: string) => void }) {
 
 /* ---------------- finance ---------------- */
 type InvView = 'All' | 'Overdue' | 'Open' | 'Paid';
-function FinanceScreen({ paySent, onPay, go }: { paySent: boolean; onPay: () => void; go: (screen: string) => void }) {
-  // sending a payment link does not make an invoice paid: it shows "link sent" until the money arrives
-  const [sent, setSent] = useState<string[]>([]);
+function FinanceScreen({
+  paySent,
+  onPay,
+  go,
+  dayAppts,
+  sent,
+  setSent,
+}: {
+  paySent: boolean;
+  onPay: () => void;
+  go: (screen: string) => void;
+  dayAppts: Appt[];
+  sent: string[];
+  setSent: React.Dispatch<React.SetStateAction<string[]>>;
+}) {
+  // sending a payment link does not make an invoice paid: it shows "link sent" until the money arrives.
+  // which links went out lives in App, so Pulse and a return visit to this screen see it too
   const [view, setView] = useState<InvView>('All');
   const viewOf = (s: string): InvView => (s === 'Overdue' ? 'Overdue' : s === 'Paid' ? 'Paid' : 'Open');
   const isSent = (i: (typeof invoices)[number]) => sent.includes(i.no) || (paySent && i.status === 'Overdue');
@@ -1253,6 +1531,74 @@ function FinanceScreen({ paySent, onPay, go }: { paySent: boolean; onPay: () => 
   const sendAll = useAction(() => setSent(unpaid.map((i) => i.no)));
   const toggle = (v: InvView) => setView(view === v ? 'All' : v);
   const overdueSum = overdue.reduce((s, i) => s + i.amount, 0);
+  const openSum = unpaid.reduce((s, i) => s + i.amount, 0);
+
+  // who owes what, and where they are today: most of it can be collected at the front desk
+  const apptOf = (name: string) => dayAppts.find((a) => a.name === name);
+  const owedToday = unpaid.filter((i) => apptOf(i.patient));
+  const inChairNow = owedToday.filter((i) => apptOf(i.patient)!.state === 'inclinic');
+  const comingLater = owedToday
+    .filter((i) => ['expected', 'unconfirmed'].includes(apptOf(i.patient)!.state))
+    .sort((x, y) => apptOf(x.patient)!.start - apptOf(y.patient)!.start);
+  const biggest = [...unpaid].sort((a, b) => b.amount - a.amount)[0];
+  const bigAppt = biggest ? apptOf(biggest.patient) : undefined;
+  const notDueYet = unpaid.filter((i) => (daysFromToday(i.due) ?? -1) > 0);
+  const nextDue = notDueYet.length ? notDueYet[0].due : '';
+  const nextDueList = notDueYet.filter((i) => i.due === nextDue);
+  const insights: Insight[] = [];
+  if (owedToday.length)
+    insights.push({
+      id: 'today',
+      tone: 'peri',
+      k: 'At the front desk today',
+      t:
+        owedToday.length === unpaid.length
+          ? `All ${unpaid.length} people who owe you are in today`
+          : `${owedToday.length} of ${unpaid.length} people who owe you are in today`,
+      s: (
+        <>
+          {inChairNow.length ? `${joinNames(inChairNow.map((i) => first(i.patient)))} ${inChairNow.length === 1 ? 'is' : 'are'} in the chair now. ` : ''}
+          {comingLater.length
+            ? `${joinNames(comingLater.map((i) => `${first(i.patient)} (${hhmm(apptOf(i.patient)!.start)})`))} ${comingLater.length === 1 ? 'comes' : 'come'} later.`
+            : ''}
+        </>
+      ),
+      act: { label: 'Send all links', run: sendAll.run, done: !unsent.length, doneLabel: 'All links sent' },
+    });
+  if (biggest)
+    insights.push({
+      id: 'biggest',
+      tone: 'warn',
+      k: 'Biggest balance',
+      t: `${biggest.patient}, ${money(biggest.amount)}`,
+      s: (
+        <>
+          {Math.round((biggest.amount / openSum) * 100)}% of everything open, {relDue(biggest.due)}.
+          {bigAppt?.state === 'inclinic' ? ` ${first(biggest.patient)} is in chair ${bigAppt.chair} until ${hhmm(bigAppt.start + bigAppt.dur)}.` : ''}
+        </>
+      ),
+      act: {
+        label: 'Send this link',
+        run: () => setSent((p) => (p.includes(biggest.no) ? p : [...p, biggest.no])),
+        done: isSent(biggest),
+        doneLabel: 'Link sent',
+      },
+    });
+  if (nextDueList.length)
+    insights.push({
+      id: 'next',
+      tone: 'grey',
+      k: 'Coming up',
+      t: `${money(nextDueList.reduce((s, i) => s + i.amount, 0))} due on ${nextDue}`,
+      s: (
+        <>
+          {joinNames(nextDueList.map((i) => first(i.patient)))}, {relDue(nextDue)}.
+          {nextDueList.every((i) => apptOf(i.patient)) ? ` ${nextDueList.length === 1 ? 'Booked' : 'Both are booked'} today, so it can be paid at checkout.` : ''}
+        </>
+      ),
+      act: { label: view === 'Open' ? 'Show all invoices' : 'Show open invoices', run: () => setView(view === 'Open' ? 'All' : 'Open') },
+    });
+
   return (
     <section className="screen">
       <ScreenTop
@@ -1269,6 +1615,16 @@ function FinanceScreen({ paySent, onPay, go }: { paySent: boolean; onPay: () => 
           {money(unpaid.reduce((s, i) => s + i.amount, 0))} open <span className="n">&middot; {overdue.length} overdue</span>
         </div>
       </ScreenTop>
+
+      <Insights
+        title="Where the money is"
+        sub={
+          <>
+            {money(openSum)} open &middot; {Math.round((overdueSum / (openSum || 1)) * 100)}% of it overdue
+          </>
+        }
+        items={insights}
+      />
 
       <div className="card patients">
         <CardHead
@@ -1337,6 +1693,7 @@ function FinanceScreen({ paySent, onPay, go }: { paySent: boolean; onPay: () => 
                       <td className="num cell-end">{money(i.amount)}</td>
                       <td className="sub" data-label={isPaid ? undefined : 'Due'}>
                         {isPaid ? '' : i.due}
+                        {isPaid ? null : <span className={'rel' + ((daysFromToday(i.due) ?? 0) < 0 ? ' late' : '')}>{relDue(i.due)}</span>}
                       </td>
                       <td>
                         <span className={'status ' + (isPaid ? 'ok' : done ? 'peri' : label === 'Overdue' ? 'warn' : 'grey')}>
@@ -1369,76 +1726,271 @@ function PulseScreen({
   onAsk,
   go,
   dayAppts,
+  actsFor,
   recallSent,
   onRecall,
   offerSent,
+  onOffer,
+  paySent,
+  onPay,
+  onRemind,
+  linksSent,
 }: {
   onAsk: (q: string) => void;
   go: (screen: string) => void;
   dayAppts: Appt[];
+  actsFor: (a: Appt) => VisitActs;
   recallSent: boolean;
   onRecall: () => void;
   offerSent: boolean;
+  onOffer: () => void;
+  paySent: boolean;
+  onPay: () => void;
+  onRemind: (ids: string[]) => void;
+  linksSent: string[];
 }) {
-  const feed = [
-    { t: 'Maksym Lysenko is 15 min late', s: 'Root canal #46 · chair 1 · Dr. Kovai', time: '11:40', ic: <I.clock size={14} />, q: "Who's running late?" },
-    { t: '2 of 4 chairs busy', s: 'Chair 2 frees at 12:00, chair 3 at 12:30', time: '11:38', ic: <I.tooth size={14} />, q: 'Any free slots?' },
-    { t: 'Iryna Kovalenko did not arrive', s: 'Hygiene · marked no-show · recall in 30 days', time: '10:55', ic: <I.users size={14} />, q: 'Any free slots?' },
-    { t: '3 patients are waiting for a slot', s: 'Best fit: 16:30, 60 minutes, chair 3', time: '10:42', ic: <I.sparkle size={14} />, q: 'Offer 16:30 to the waitlist' },
-    { t: 'Viktor Havryliuk has not confirmed', s: 'Crown #24 · today 16:30 · reminder sent 2h ago', time: '09:30', ic: <I.bell size={14} />, q: "Who hasn't confirmed?" },
-  ];
-  const [lead, ...rest] = feed;
-  const busy = new Set(dayAppts.filter((a) => a.state === 'inclinic').map((a) => a.chair)).size;
+  // the feed is built from the live day, so handling something here, or anywhere else, changes it
+  type Item = {
+    id: string;
+    when: 'Now' | 'Later today';
+    time: string;
+    ic: React.ReactNode;
+    who: string;
+    line: string;
+    t: React.ReactNode;
+    s: React.ReactNode;
+    act?: { label: string; run: () => void; done?: boolean; doneLabel?: string };
+  };
+  const items: Item[] = [];
+  const endOf = (a: Appt) => a.start + a.dur + (a.late ?? 0) / 60;
+  const nextInChair = (a: Appt) =>
+    dayAppts
+      .filter((x) => x.chair === a.chair && x.start > a.start && x.state !== 'finished' && x.state !== 'noshow')
+      .sort((x, y) => x.start - y.start)[0];
+
+  dayAppts
+    .filter((a) => (a.state === 'expected' || a.state === 'unconfirmed') && actsFor(a).arrived)
+    .forEach((a) => {
+      const acts = actsFor(a);
+      items.push({
+        id: 'lobby-' + a.id,
+        when: 'Now',
+        time: hhmm(a.start),
+        ic: <I.users size={14} />,
+        who: a.name,
+        line: 'Waiting in the lobby',
+        t: <>{a.name} is in the lobby</>,
+        s: acts.occupant ? (
+          <>
+            Booked for {hhmm(a.start)} in chair {a.chair}, which is still busy with {first(acts.occupant.name)}.
+          </>
+        ) : (
+          <>
+            Booked for {hhmm(a.start)} in chair {a.chair}, which is free now.
+          </>
+        ),
+        act: acts.occupant ? undefined : { label: `Seat in chair ${a.chair}`, run: acts.onSeat },
+      });
+    });
+
+  dayAppts
+    .filter((a) => a.state === 'inclinic')
+    .forEach((a) => {
+      const inv = invoices.find((i) => i.patient === a.name && i.status === 'Overdue');
+      if (!inv) return;
+      items.push({
+        id: 'collect-' + a.id,
+        when: 'Now',
+        time: hhmm(a.start),
+        ic: <I.card size={14} />,
+        who: a.name,
+        line: `Owes ${money(inv.amount)}, ${relDue(inv.due)}`,
+        t: (
+          <>
+            {a.name} owes {money(inv.amount)}, {relDue(inv.due)}
+          </>
+        ),
+        s: (
+          <>
+            In chair {a.chair} until {hhmm(endOf(a))}, so the front desk can ask before {first(a.name)} leaves.
+          </>
+        ),
+        act: { label: 'Send payment links', run: onPay, done: paySent || linksSent.includes(inv.no), doneLabel: 'Link sent' },
+      });
+    });
+
+  dayAppts
+    .filter((a) => a.state === 'inclinic' && a.late)
+    .forEach((a) => {
+      const nxt = nextInChair(a);
+      const pushes = nxt && nxt.start < endOf(a);
+      items.push({
+        id: 'late-' + a.id,
+        when: 'Now',
+        time: hhmm(a.start),
+        ic: <I.clock size={14} />,
+        who: a.name,
+        line: `Started ${a.late} min late`,
+        t: (
+          <>
+            {a.name} started {a.late} min late
+          </>
+        ),
+        s: pushes ? (
+          <>
+            Chair {a.chair} now runs to {hhmm(endOf(a))}, so {first(nxt!.name)} at {hhmm(nxt!.start)} may wait.
+          </>
+        ) : (
+          <>
+            Chair {a.chair} runs to {hhmm(endOf(a))}. Nothing else is booked there until {nxt ? hhmm(nxt.start) : 'the end of the day'}, so no one waits.
+          </>
+        ),
+        act: { label: 'Finish visit', run: actsFor(a).onFinish },
+      });
+    });
+
+  const unconf = dayAppts.filter((a) => a.state === 'unconfirmed' && !actsFor(a).arrived);
+  const unreminded = unconf.filter((a) => !actsFor(a).reminded);
+  if (unconf.length)
+    items.push({
+      id: 'confirm',
+      when: 'Later today',
+      time: hhmm(unconf[0].start),
+      ic: <I.bell size={14} />,
+      who: joinNames(unconf.map((a) => first(a.name))),
+      line: `${unconf.length === 1 ? 'Has' : 'Have'} not confirmed`,
+      t: <>{joinNames(unconf.map((a) => `${first(a.name)} (${hhmm(a.start)})`))} {unconf.length === 1 ? "hasn't" : "haven't"} confirmed</>,
+      s: (
+        <>
+          {plural(Math.round(unconf.reduce((x, a) => x + a.dur, 0)), 'hour')} of chair time depend on {unconf.length === 1 ? 'this visit' : 'these visits'}.
+        </>
+      ),
+      act: {
+        label: unreminded.length === 1 ? 'Send a reminder' : 'Send reminders',
+        run: () => onRemind(unreminded.map((a) => a.id)),
+        done: !unreminded.length,
+        doneLabel: 'Reminders sent',
+      },
+    });
+
   const fits = waitlist.filter((w) => !/morning/i.test(w.note));
+  const unfit = waitlist.filter((w) => !fits.includes(w));
+  items.push({
+    id: 'offer',
+    when: 'Later today',
+    time: '16:30',
+    ic: <I.sparkle size={14} />,
+    who: `${fits.length} on the waitlist`,
+    line: 'Fit the 16:30 opening',
+    t: <>{plural(fits.length, 'waitlisted patient')} fit the 16:30 opening</>,
+    s: (
+      <>
+        {joinNames(fits.map((w) => first(w.name)))} can take it.
+        {unfit.length ? ` ${joinNames(unfit.map((w) => first(w.name)))} only does ${unfit[0].note.replace(' only', '')}.` : ''}
+      </>
+    ),
+    act: { label: 'Send the offer', run: onOffer, done: offerSent, doneLabel: 'Offer sent' },
+  });
+
+  const freeLater = openSlots.filter((o) => o.start > NOW).map((o) => hhmm(o.start));
+  dayAppts
+    .filter((a) => a.state === 'noshow')
+    .forEach((a) => {
+      const p = patients.find((x) => x.name === a.name);
+      items.push({
+        id: 'missed-' + a.id,
+        when: 'Later today',
+        time: hhmm(a.start),
+        ic: <I.users size={14} />,
+        who: a.name,
+        line: `Did not come at ${hhmm(a.start)}`,
+        t: (
+          <>
+            {a.name} didn&rsquo;t come at {hhmm(a.start)}
+          </>
+        ),
+        s: (
+          <>
+            {p?.treatment ?? 'Visit'} to rebook.{freeLater.length ? ` Free slots later today: ${joinNames(freeLater)}.` : ''}
+          </>
+        ),
+        act: { label: 'Find a slot', run: () => onAsk('Any free slots?') },
+      });
+    });
+
+  const open = items.filter((x) => !x.act?.done);
+  const lead = open[0];
+  const groups = (['Now', 'Later today'] as const)
+    .map((w) => ({ w, xs: items.filter((x) => x !== lead && x.when === w) }))
+    .filter((g) => g.xs.length);
+  const busy = new Set(dayAppts.filter((a) => a.state === 'inclinic').map((a) => a.chair)).size;
   const overdueRecalls = recalls.filter((r) => /overdue/.test(r.due));
   return (
     <section className="screen">
       <ScreenTop
         title="Pulse"
-        count={feed.length}
+        count={open.length}
         pills={[
           { label: 'Waitlist', n: waitlist.length, onClick: () => scrollTo('pu-wait') },
           { label: 'Recalls', n: recalls.length, onClick: () => scrollTo('pu-recalls') },
-          { label: 'Open slots', n: openSlots.filter((s) => s.start > NOW).length, onClick: () => go('dashboard') },
+          { label: 'Open slots', n: openSlots.filter((o) => o.start > NOW).length, onClick: () => go('dashboard') },
         ]}
       >
         <div className="chairspill">
           <span className="dot" />
-          {busy} of 4 chairs busy <span className="n">&middot; next free 12:00</span>
+          {busy} of 4 chairs busy <span className="n">&middot; next free {freeLater[0] ?? 'tomorrow'}</span>
         </div>
       </ScreenTop>
 
       <div className="card patients">
-        <CardHead icon={<I.pulse size={17} />} title="Live feed" sub="Today · what needs a decision right now">
+        <CardHead
+          icon={<I.pulse size={17} />}
+          title="Live feed"
+          sub={<>{open.length ? `${plural(open.length, 'thing')} to act on, most urgent first` : 'Nothing needs you right now'}</>}
+        >
           <button className="ghost sm" onClick={() => onAsk('What needs my attention?')}>
             <I.mic size={13} /> Ask the assistant
           </button>
         </CardHead>
         <div className="patients-body">
-          <Hero
-            k={`Most urgent · ${lead.time}`}
-            title="Maksym Lysenko"
-            acts={
-              <button className="btn-seat" onClick={() => onAsk(lead.q)}>
-                Ask Lumi <I.arrowR size={13} />
-              </button>
-            }
-          >
-            <p>Running 15 min late</p>
-            <p className="dim">{lead.s}</p>
-          </Hero>
+          {lead ? (
+            <Hero
+              k={`Most urgent · ${lead.when === 'Now' ? 'now' : 'later today'}`}
+              title={lead.who}
+              acts={
+                lead.act ? (
+                  <button className="btn-seat" onClick={lead.act.run}>
+                    {lead.act.label} <I.arrowR size={13} />
+                  </button>
+                ) : null
+              }
+            >
+              <p>{lead.line}</p>
+              <p className="dim">{lead.s}</p>
+            </Hero>
+          ) : (
+            <Hero done k="All clear" title="Nothing needs you">
+              <p>Everything in the feed is handled.</p>
+            </Hero>
+          )}
           <div className="feed">
-            {rest.map((f) => (
-              <div className="feed-item" key={f.t}>
-                <span className="feed-ic">{f.ic}</span>
-                <div>
-                  <div className="feed-t">{f.t}</div>
-                  <div className="feed-s">{f.s}</div>
-                </div>
-                <span className="feed-time">{f.time}</span>
-                <button className="gobtn" onClick={() => onAsk(f.q)} aria-label={`Ask about: ${f.t}`}>
-                  <I.arrowR size={12} />
-                </button>
+            {groups.map((g) => (
+              <div key={g.w} className="feed-group">
+                <div className="feed-h">{g.w}</div>
+                {g.xs.map((f) => (
+                  <div className={'feed-item' + (f.act?.done ? ' done' : '')} key={f.id}>
+                    <span className="feed-ic">{f.act?.done ? <I.check size={14} /> : f.ic}</span>
+                    <div>
+                      <div className="feed-t">{f.t}</div>
+                      <div className="feed-s">{f.s}</div>
+                    </div>
+                    {f.act ? (
+                      <button className="ghost sm feed-act" onClick={f.act.run} disabled={f.act.done}>
+                        {f.act.done ? f.act.doneLabel : f.act.label}
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -1765,6 +2317,7 @@ export default function App() {
   const [paySent, setPaySent] = useState(false);
   const [offerSent, setOfferSent] = useState(false);
   const [recallSent, setRecallSent] = useState(false);
+  const [linksSent, setLinksSent] = useState<string[]>([]);
   const [visitId, setVisitId] = useState<string | null>(params.get('visit'));
   const [undo, setUndo] = useState<null | { run: () => void; for: string }>(null);
   const [patientQuery, setPatientQuery] = useState('');
@@ -2261,18 +2814,26 @@ export default function App() {
           paySent={paySent}
           onPay={sendPay}
           go={setScreen}
+          onAsk={(q) => ask(q, true)}
+          onRemind={remind}
         />
       )}
-      {screen === 'analytics' && <AnalyticsScreen go={setScreen} />}
-      {screen === 'finance' && <FinanceScreen paySent={paySent} onPay={sendPay} go={setScreen} />}
+      {screen === 'analytics' && <AnalyticsScreen go={setScreen} onAsk={(q) => ask(q, true)} recallSent={recallSent} onRecall={sendRecall} />}
+      {screen === 'finance' && <FinanceScreen paySent={paySent} onPay={sendPay} go={setScreen} dayAppts={dayAppts} sent={linksSent} setSent={setLinksSent} />}
       {screen === 'pulse' && (
         <PulseScreen
           onAsk={(q) => ask(q, true)}
           go={setScreen}
           dayAppts={dayAppts}
+          actsFor={actsFor}
           recallSent={recallSent}
           onRecall={sendRecall}
           offerSent={offerSent}
+          onOffer={sendOffer}
+          paySent={paySent}
+          onPay={sendPay}
+          onRemind={remind}
+          linksSent={linksSent}
         />
       )}
       </main>
